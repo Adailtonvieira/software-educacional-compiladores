@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Respostas brutas do formulário (podem conter dados pessoais nas abertas)
+avaliacao/respostas*.csv

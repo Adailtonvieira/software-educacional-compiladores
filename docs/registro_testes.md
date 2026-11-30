@@ -6,6 +6,24 @@ Comando (com os contêineres rodando):
 docker compose exec -e PYTHONPATH=/app backend pytest tests/ -v
 ```
 
+## Execução de 29/11/2026 — Etapa 5 (ambiente de desenvolvimento)
+
+Versão: `main` no commit `5dd4cf4`, mais os scripts de avaliação da branch `etapa-5`. Backend Flask e frontend servidos
+localmente, sem Docker e com o Ollama desligado. Ambiente: Python 3.11 ou superior, pytest 8 e Playwright com Chromium.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Suíte do backend (scanner, parser, API, IA) | `PYTHONPATH=backend pytest backend/tests` | 190 aprovados, 0 falhas |
+| Interface (Playwright) | `pytest tests_interface` | 17 aprovados, 0 falhas |
+| Testes funcionais por grupo (CT-01 a CT-59) | `PYTHONPATH=backend python avaliacao/testes_funcionais.py` | 39 de 39 aprovados (13 válidos, 4 léxicos, 12 sintáticos, 5 de validação, 5 de borda) |
+| Script de análise do formulário (dados sintéticos) | `pytest avaliacao/tests` | 14 aprovados |
+
+As respostas esperadas das questões objetivas O1 a O3 do formulário foram conferidas na ferramenta:
+
+- **O1:** em `x = 1 + 2 * 3`, a soma é a raiz da expressão.
+- **O2:** `x = 3 $ 2` gera erro léxico, e a análise sintática não é executada.
+- **O3:** em `if x > 1`, o campo esperado indica `':' ao final do if`.
+
 ## Execução de 23/11/2026 — ambiente Docker real, pelo navegador
 
 Aplicação rodando no computador do aluno com `docker compose` (frontend nginx em `localhost:8080`, backend Flask em
