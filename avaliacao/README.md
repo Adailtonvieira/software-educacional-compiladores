@@ -12,6 +12,22 @@ O script grava `avaliacao/resultados/testes_funcionais.md` (esperado × observad
 
 ## 2. Criar o formulário no Google Forms
 
+O formulário tem **8 perguntas**, mais a confirmação de consentimento:
+
+| ID | Pergunta |
+|---|---|
+| P1 | Situação na disciplina |
+| O1 | Questão objetiva sobre a AST |
+| N1 | Novidade: ligação nó ↔ token ↔ código |
+| N2 | Novidade: esperado / encontrado / dica |
+| G1 | Facilidade de uso |
+| G2 | Contribuição para a compreensão |
+| ADJ | Escala adjetiva de facilidade de uso |
+| A1 | Aberta |
+
+Para criar o formulário:
+
+
 1. Abra <https://script.google.com> e clique em **Novo projeto**.
 2. Cole o conteúdo de `criar_formulario.gs` e execute a função `criarFormulario`.
 3. Autorize o acesso. O registro de execução mostra o link de edição e o link para responder.
@@ -32,7 +48,7 @@ Os resultados vão para `avaliacao/resultados/formulario/`:
 
 - `relatorio.md`
 - `tabelas.tex`
-- `sus.png`, `likert_novidade.png` e `likert_geral.png`
+- `likert.png` e `adjetivo.png`
 - `respostas_abertas.md`
 - os CSVs por bloco
 

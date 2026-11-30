@@ -24,10 +24,11 @@ function criarFormulario() {
   form.setDescription(
     'Avaliação anônima de um software educacional que mostra a análise léxica e sintática de um ' +
     'subconjunto de Python (tokens, árvore sintática abstrata e mensagens de erro).\n\n' +
-    'Duração estimada: 30 a 40 minutos, incluindo as tarefas na ferramenta.\n' +
+    'Antes de responder, use a ferramenta por 10 a 15 minutos seguindo o roteiro recebido. ' +
+    'São 8 perguntas (cerca de 3 minutos).\n' +
     'Não pedimos nome, e-mail, matrícula ou qualquer dado que identifique você. ' +
-    'A participação é voluntária: você pode desistir a qualquer momento, sem prejuízo. ' +
-    'As respostas serão usadas apenas, de forma agregada, no trabalho da disciplina de Compiladores ' +
+    'A participação é voluntária e você pode desistir a qualquer momento, sem prejuízo. ' +
+    'As respostas serão usadas apenas de forma agregada, no trabalho da disciplina de Compiladores ' +
     'e em um possível artigo científico.'
   );
   form.setCollectEmail(false);
@@ -39,68 +40,28 @@ function criarFormulario() {
 
   // ---- Consentimento (quem recusa vai direto ao fim)
   const tcle = form.addMultipleChoiceItem().setTitle(I.consentimento.titulo).setRequired(true);
-  const paginaPerfil = form.addPageBreakItem().setTitle('Perfil (sem dados pessoais)');
+  const pagina = form.addPageBreakItem().setTitle('Perguntas');
   tcle.setChoices([
-    tcle.createChoice(I.consentimento.aceite, paginaPerfil),
+    tcle.createChoice(I.consentimento.aceite, pagina),
     tcle.createChoice(I.consentimento.recusa, FormApp.PageNavigationType.SUBMIT),
   ]);
 
-  // ---- Perfil
+  // ---- 8 perguntas
   I.perfil.forEach(function (p) {
     form.addMultipleChoiceItem().setTitle(p.titulo).setChoiceValues(p.opcoes).setRequired(true);
   });
-
-  // ---- Tarefas
-  form.addPageBreakItem().setTitle('Tarefas na ferramenta').setHelpText(
-    'Abra a ferramenta (http://localhost:8080 ou o endereço informado) e faça as tarefas abaixo, na ordem. ' +
-    'Use os exemplos do menu quando precisar. Depois, diga como foi cada uma.'
-  );
-  I.tarefas.itens.forEach(function (t) {
-    form.addMultipleChoiceItem().setTitle(t.titulo).setChoiceValues(I.tarefas.opcoes).setRequired(true);
-  });
-  form.addParagraphTextItem().setTitle(I.tarefas.aberta.titulo);
-
-  // ---- Objetivas
-  form.addPageBreakItem().setTitle('Questões objetivas').setHelpText(
-    'Responda usando a ferramenta. Não há penalidade por errar; marque "Não sei" se for o caso.'
-  );
   I.objetivas.forEach(function (q) {
-    form.addMultipleChoiceItem().setTitle(q.titulo).setChoiceValues(q.opcoes).setRequired(true);
+    form.addMultipleChoiceItem().setTitle(q.titulo)
+      .setHelpText('Responda usando a ferramenta. Não há penalidade por errar.')
+      .setChoiceValues(q.opcoes).setRequired(true);
   });
-
-  // ---- SUS
-  form.addPageBreakItem().setTitle('Usabilidade (System Usability Scale)').setHelpText(
-    'Marque de 1 (discordo totalmente) a 5 (concordo totalmente). Responda a todas: ' +
-    'se não souber, marque 3. Versão brasileira de Lourenço, Carmona e Lopes (2022).'
-  );
-  I.sus.forEach(function (s) { escala(form, s.titulo, I.escala_concordancia, true); });
-  form.addMultipleChoiceItem().setTitle(I.adjetivo.titulo).setChoiceValues(I.adjetivo.opcoes).setRequired(true);
-
-  // ---- Novidade
-  form.addPageBreakItem().setTitle('A proposta da ferramenta').setHelpText(
-    'Estas perguntas avaliam o diferencial do software: a ligação entre árvore, token e código, ' +
-    'as mensagens de erro com esperado/encontrado/dica e o modo passo a passo.'
-  );
-  I.novidade.forEach(function (n) {
-    if (n.nao_se_aplica) {
-      form.addMultipleChoiceItem().setTitle(n.titulo)
-        .setHelpText('1 = discordo totalmente; 5 = concordo totalmente. Marque "Não se aplica" se não usou o recurso.')
-        .setChoiceValues(['1', '2', '3', '4', '5', 'Não se aplica']).setRequired(true);
-    } else {
-      escala(form, n.titulo, I.escala_concordancia, true);
-    }
-  });
-  form.addMultipleChoiceItem().setTitle(I.comparativa.titulo).setChoiceValues(I.comparativa.opcoes).setRequired(true);
-
-  // ---- Gerais
-  form.addPageBreakItem().setTitle('Objetivos educacionais');
+  I.novidade.forEach(function (n) { escala(form, n.titulo, I.escala_concordancia, true); });
   I.gerais.forEach(function (g) { escala(form, g.titulo, I.escala_concordancia, true); });
-
-  // ---- Abertas
-  form.addPageBreakItem().setTitle('Comentários (opcionais)').setHelpText(
-    'Não escreva seu nome nem informações que permitam identificar você.'
-  );
-  I.abertas.forEach(function (a) { form.addParagraphTextItem().setTitle(a.titulo); });
+  form.addMultipleChoiceItem().setTitle(I.adjetivo.titulo).setChoiceValues(I.adjetivo.opcoes).setRequired(true);
+  I.abertas.forEach(function (a) {
+    form.addParagraphTextItem().setTitle(a.titulo)
+      .setHelpText('Não escreva seu nome nem informações que permitam identificar você.');
+  });
 
   Logger.log('Link de EDIÇÃO: ' + form.getEditUrl());
   Logger.log('Link para RESPONDER (envie aos colegas): ' + form.getPublishedUrl());
