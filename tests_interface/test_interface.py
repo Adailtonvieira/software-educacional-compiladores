@@ -180,12 +180,14 @@ def test_todos_os_exemplos_analisam_sem_quebrar(pagina):
             pagina.click("#btnAnalisar")
             pagina.wait_for_timeout(250)
             etapas = pagina.inner_text("#etapas")
-            if grupo == "Válidos":
-                assert "Sintática: concluída" in etapas, nome
+            if grupo in ("Válidos", "Avisos semânticos"):
+                assert "Sintática: concluída" in etapas and "Semântica: concluída" in etapas, nome
             elif grupo == "Erros léxicos":
-                assert "Léxica: com erros" in etapas, nome
+                assert "Léxica: com erros" in etapas and "Semântica: não executada" in etapas, nome
+            elif grupo == "Erros semânticos":       # grupo novo na Etapa 5
+                assert "Sintática: concluída" in etapas and "Semântica: com erros" in etapas, nome
             else:
-                assert "Sintática: com erros" in etapas, nome
+                assert "Sintática: com erros" in etapas and "Semântica: não executada" in etapas, nome
 
 
 def test_tela_estreita_sem_rolagem_horizontal(navegador):
@@ -240,3 +242,132 @@ def test_zoom_da_arvore_grafica(pagina):
     assert largura() > l100
     pagina.click("#zoomAjustar")
     assert largura() <= quadro
+
+
+# ---------------------------------------------------------------- Etapa 5: análise semântica
+
+def test_tabela_de_simbolos_por_escopo(pagina):
+    analisar(pagina, "x = 10\ndef dobro(x):\n    r = x * 2\n    return r\nprint(dobro(x))")
+    assert "Semântica: concluída" in pagina.inner_text("#etapas")
+    escopos = pagina.eval_on_selector_all("#tabela-simbolos table", "ts => ts.map(t => t.dataset.escopo)")
+    assert escopos == ["global", "dobro"]
+    glob = pagina.inner_text("#tabela-simbolos table[data-escopo='global']")
+    assert "Escopo global" in glob and "dobro" in glob and "função" in glob and "parâmetros: (x)" in glob
+    local = pagina.inner_text("#tabela-simbolos table[data-escopo='dobro']")
+    assert "parâmetro" in local and "esconde 'x' do escopo global" in local
+
+
+def test_erro_semantico_com_regra_localizacao_e_sugestao(pagina):
+    analisar(pagina, "total = 1\nprint(totl)")
+    etapas = pagina.inner_text("#etapas")
+    assert "Sintática: concluída" in etapas and "Semântica: com erros" in etapas
+    msgs = pagina.inner_text("#mensagens")
+    assert "Erros semânticos (1)" in msgs and "SEMÂNTICO" in msgs
+    assert "Linha 2, coluna 7" in msgs and "IDENTIFICADOR_NAO_DEFINIDO" in msgs
+    assert "Por quê:" in msgs and "Você quis dizer 'total'?" in msgs
+    assert "Origem na AST: nó Identificador 'totl' (2:7)" in msgs
+
+
+def test_tres_tipos_de_erro_tem_rotulos_distintos(pagina):
+    rotulos = {}
+    for codigo, esperado in (("x = @", "LÉXICO"), ("if x > 0\n    y = 1", "SINTÁTICO"), ("y = z + 1", "SEMÂNTICO")):
+        analisar(pagina, codigo)
+        rotulos[esperado] = pagina.locator("#mensagens .tipo-erro").first.inner_text()
+    for esperado, texto in rotulos.items():
+        assert esperado in texto
+    assert len(set(rotulos.values())) == 3
+
+
+def test_semantica_nao_executada_com_erro_sintatico(pagina):
+    analisar(pagina, "if x > 0\n    y = 1")
+    assert "Semântica: não executada" in pagina.inner_text("#etapas")
+    assert "não foi executada porque há um erro sintático" in pagina.inner_text("#resumo-simbolos")
+    assert pagina.locator("#tabela-simbolos table").count() == 0
+
+
+def test_clicar_no_simbolo_destaca_declaracao_usos_e_no(pagina):
+    analisar(pagina, "conta = 1\nconta = conta + 2\nprint(conta)")
+    pagina.click("#tabela-simbolos tr[data-simbolo='global:conta']")
+    assert pagina.locator("#codigo-classificado .tk.declaracao").count() == 1
+    assert pagina.get_attribute("#codigo-classificado .tk.declaracao", "data-pos") == "1:1"
+    assert pagina.locator("#codigo-classificado .tk.ocorrencia").count() == 4   # 2 atribuições + 2 usos (inclui a declaração)
+    assert pagina.locator("#ast-hierarquica .no.destacado[data-tipo='Identificador']").count() == 1
+
+
+def test_clicar_no_erro_semantico_destaca_no_da_ast(pagina):
+    analisar(pagina, "nome = 'Ana'\nmsg = nome + 3")
+    pagina.click("#mensagens .erro-item.semantico button >> nth=0")
+    no = pagina.locator("#ast-hierarquica .no.destacado")
+    assert no.count() == 1 and no.get_attribute("data-tipo") == "OperacaoBinaria"
+    sel = pagina.evaluate("() => { const c = document.getElementById('codigo'); return c.value.slice(c.selectionStart, c.selectionEnd); }")
+    assert sel == "nome + 3"
+
+
+def test_posicoes_da_tabela_de_simbolos_existem_na_tabela_de_tokens(pagina):
+    analisar(pagina, "def soma(a, b):\n    return a + b\ntotal = soma(1, 2)")
+    pos_tokens = set(pagina.eval_on_selector_all("#tabela-tokens tbody tr", "rs => rs.map(r => r.dataset.pos)"))
+    pos_simbolos = pagina.eval_on_selector_all(
+        "#tabela-simbolos tbody tr[data-simbolo]",
+        "rs => rs.map(r => r.children[3].textContent + ':' + r.children[4].textContent)")
+    assert len(pos_simbolos) == 4 and set(pos_simbolos) <= pos_tokens
+
+
+def test_entrada_grande_nao_quebra_a_interface(pagina):
+    analisar(pagina, "".join(f"v{i} = {i}\n" for i in range(400)))
+    assert "Semântica: concluída" in pagina.inner_text("#etapas")
+    assert pagina.locator("#tabela-simbolos tbody tr[data-simbolo]").count() == 400
+
+
+# ---------------------------------------------------------------- tema, arrasto e passo a passo
+
+def test_tema_escuro_alterna_e_fica_salvo(pagina):
+    assert pagina.get_attribute("html", "data-tema") == "claro"
+    pagina.click("#btnTema")
+    assert pagina.get_attribute("html", "data-tema") == "escuro"
+    assert pagina.get_attribute("#btnTema", "aria-pressed") == "true"
+    fundo = pagina.evaluate("() => getComputedStyle(document.body).backgroundColor")
+    assert fundo == "rgb(21, 23, 28)"
+    pagina.reload()
+    pagina.wait_for_timeout(200)
+    assert pagina.get_attribute("html", "data-tema") == "escuro"
+    pagina.click("#btnTema")
+    assert pagina.get_attribute("html", "data-tema") == "claro"
+
+
+def test_arrastar_a_arvore_grafica(pagina):
+    analisar(pagina, "def dobro(n):\n    return n * 2\ntotal = dobro(3) + dobro(4)")
+    pagina.click("#verGrafica")
+    transf = lambda: pagina.evaluate("() => document.querySelector('#ast-grafica svg').style.transform")
+    antes = transf()
+    pagina.locator("#ast-grafica").scroll_into_view_if_needed()
+    caixa = pagina.locator("#ast-grafica").bounding_box()
+    x, y = caixa["x"] + 20, caixa["y"] + 20
+    pagina.mouse.move(x, y)
+    pagina.mouse.down()
+    pagina.mouse.move(x + 80, y + 50, steps=5)
+    pagina.mouse.up()
+    depois = transf()
+    assert depois != antes
+    nums = lambda s: [float(v) for v in s.replace("translate(", "").replace("px", "").replace(")", "").split(",")]
+    (ax, ay), (dx, dy) = nums(antes), nums(depois)
+    assert round(dx - ax) == 80 and round(dy - ay) == 50
+    assert pagina.locator("#no-detalhe.oculto").count() == 1          # arrastar não seleciona nó
+    pagina.click("#ast-grafica g.n >> nth=0")                           # clique simples continua selecionando
+    assert pagina.locator("#no-detalhe:not(.oculto)").count() == 1
+    pagina.click("#panCentro")
+    assert transf() != depois
+
+
+def test_passo_a_passo_nao_rola_a_pagina(pagina):
+    analisar(pagina, "def dobro(n):\n    return n * 2\ntotal = 0\ni = 1\nwhile i <= 3:\n    total = total + dobro(i)\n    i = i + 1")
+    pagina.click("#passoIniciar")
+    pagina.locator("#passoProximo").scroll_into_view_if_needed()
+    pagina.evaluate("() => window.scrollBy(0, 150)")
+    pagina.locator("#passoProximo").scroll_into_view_if_needed()
+    inicial = pagina.evaluate("() => window.scrollY")
+    assert inicial > 100
+    for _ in range(5):
+        pagina.click("#passoProximo")
+        assert abs(pagina.evaluate("() => window.scrollY") - inicial) < 2
+    assert pagina.evaluate("() => document.activeElement.id") == "passoProximo"
+    assert pagina.locator("#codigo-classificado .tk.destacado").count() >= 1

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Analisador Léxico e Sintático - Python (subconjunto)</title>
+<title>Analisador Léxico, Sintático e Semântico - Python (subconjunto)</title>
 <style>
   :root {
     --fundo: #f4f4f9; --cartao: #ffffff; --texto: #1d1d1f; --suave: #555;
@@ -117,24 +117,100 @@
   .sugestoes button { font-size: .85rem; min-height: 32px; padding: 4px 10px; }
   #pergunta { width: 100%; height: 70px; min-height: 60px; font-size: 1rem; padding: 8px; border: 1px solid var(--borda); border-radius: 6px; }
   /* Árvore gráfica */
-  #ast-grafica { overflow: auto; max-height: 520px; border: 1px solid #eee; border-radius: 6px; }
+  /* A árvore gráfica é arrastável: o SVG é deslocado com translate (pan) dentro de um quadro fixo. */
+  #ast-grafica { position: relative; overflow: hidden; height: 360px; border: 1px solid var(--borda); border-radius: 6px;
+    cursor: grab; touch-action: none; user-select: none; background: var(--cartao); }
+  #ast-grafica.arrastando { cursor: grabbing; }
+  #ast-grafica svg { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   #ast-grafica svg text { font-family: Arial, sans-serif; font-size: 12px; }
   #ast-grafica g.n { cursor: pointer; }
   #ast-grafica g.n rect { fill: #eef2ff; stroke: #0b4fa3; }
   #ast-grafica g.n.destacado rect { fill: var(--destaque); stroke: #d4b106; }
+  /* Diagnósticos: rótulo com texto + ícone para cada tipo de erro (não depende só da cor) */
+  .tipo-erro { display: inline-block; font-size: .75rem; font-weight: bold; letter-spacing: .03em; padding: 1px 7px;
+    border-radius: 10px; margin-right: 6px; border: 1px solid currentColor; vertical-align: middle; }
+  .tipo-LEXICO { color: #9a3412; background: #ffedd5; }
+  .tipo-SINTATICO { color: #842029; background: #f8d7da; }
+  .tipo-SEMANTICO { color: #5b21b6; background: #ede9fe; }
+  .tipo-AVISO { color: #664d03; background: #fff3cd; }
+  .caixa.semantico { background: #f5f3ff; color: #3b0764; border: 1px solid #c4b5fd; }
+  .erro-item.semantico { border-left-style: double; border-left-width: 4px; }
+  .regra-sem { margin: 4px 0 0; font-size: .92rem; }
+  .regra-sem dt { font-weight: bold; display: inline; } .regra-sem dd { display: inline; margin: 0; }
+  .regra-sem div { margin-top: 2px; }
+  .ligacao { background: none !important; color: inherit !important; text-decoration: underline; padding: 0 !important;
+    min-height: 0 !important; font-weight: bold; border: none; }
+  /* Tabela de símbolos */
+  .escopo-tabela { margin-top: 12px; }
+  .escopo-tabela caption { text-align: left; font-weight: bold; padding: 4px 0; caption-side: top; }
+  .escopo-tabela tr { cursor: pointer; }
+  .escopo-tabela td.cat { white-space: nowrap; }
+  .tk.ocorrencia { outline: 2px dashed #7c3aed; }
+  .tk.declaracao { outline: 3px solid #7c3aed; }
+  .sim-erro td:first-child::before { content: "⚠ "; }
   .oculto { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   footer { margin-top: 16px; color: var(--suave); font-size: .85rem; }
+  /* ---------- Tema escuro (as cores dos tokens e dos nós ganham versões com contraste no fundo escuro) ---------- */
+  html[data-tema="escuro"] {
+    --fundo: #15171c; --cartao: #1f2229; --texto: #e7e9ee; --suave: #a7adba; --borda: #3a3f4b;
+    --primaria: #4c8fe6; --primaria-escura: #3a78c9;
+    --ok-fundo: #12372a; --ok-texto: #9be3bd; --erro-fundo: #3d1a1e; --erro-texto: #ffb3ba;
+    --aviso-fundo: #3a3112; --aviso-texto: #ffe08a; --destaque: #6b5a12;
+    color-scheme: dark;
+  }
+  html[data-tema="escuro"] textarea, html[data-tema="escuro"] select, html[data-tema="escuro"] #pergunta { background: #161920; color: var(--texto); }
+  html[data-tema="escuro"] button.secundario { background: #2b2f39; color: var(--texto); }
+  html[data-tema="escuro"] button.secundario:hover { background: #363b47; }
+  html[data-tema="escuro"] th { background: #2a2e38; }
+  html[data-tema="escuro"] th, html[data-tema="escuro"] td { border-color: #3a3f4b; }
+  html[data-tema="escuro"] .etapa { background: #2a2e38; }
+  html[data-tema="escuro"] .etapa.ok { border-color: #2f6b52; } html[data-tema="escuro"] .etapa.erro { border-color: #7a3540; }
+  html[data-tema="escuro"] .etapa.pendente { border-color: #6b5a12; }
+  html[data-tema="escuro"] pre.classificado { background: #161920; }
+  html[data-tema="escuro"] .cat-PALAVRA_RESERVADA { background: #3b2d6b; color: #ddd0ff; }
+  html[data-tema="escuro"] .cat-IDENTIFICADOR { background: #173a5c; color: #bfe0ff; }
+  html[data-tema="escuro"] .cat-LITERAL_INTEIRO, html[data-tema="escuro"] .cat-LITERAL_REAL { background: #1c4730; color: #c3f0d0; }
+  html[data-tema="escuro"] .cat-LITERAL_STRING { background: #5a3510; color: #ffd9a8; }
+  html[data-tema="escuro"] .cat-OPERADOR { background: #5c1a38; color: #ffc4dc; }
+  html[data-tema="escuro"] .cat-DELIMITADOR { background: #333844; color: #dde1e8; }
+  html[data-tema="escuro"] .cat-COMENTARIO { color: #9aa3b0; }
+  html[data-tema="escuro"] .no-valor { background: #263252; }
+  html[data-tema="escuro"] .ncat-estrutura { color: #c3c9d3; } html[data-tema="escuro"] .ncat-estrutura .selo { background: #2b2f39; }
+  html[data-tema="escuro"] .ncat-comando { color: #d8b4fe; } html[data-tema="escuro"] .ncat-comando .selo { background: #3b2350; }
+  html[data-tema="escuro"] .ncat-expressao { color: #fdba74; } html[data-tema="escuro"] .ncat-expressao .selo { background: #4a2a10; }
+  html[data-tema="escuro"] .ncat-folha { color: #86efac; } html[data-tema="escuro"] .ncat-folha .selo { background: #173a28; }
+  html[data-tema="escuro"] #ast-grafica svg text { fill: #e7e9ee; }
+  html[data-tema="escuro"] #ast-grafica line { stroke: #6b7280; }
+  html[data-tema="escuro"] #ast-grafica g.ncat-estrutura rect { fill: #2b2f39; stroke: #9aa3b0; }
+  html[data-tema="escuro"] #ast-grafica g.ncat-comando rect { fill: #3b2350; stroke: #c084fc; }
+  html[data-tema="escuro"] #ast-grafica g.ncat-expressao ellipse { fill: #4a2a10; stroke: #fb923c; }
+  html[data-tema="escuro"] #ast-grafica g.ncat-folha rect { fill: #173a28; stroke: #4ade80; }
+  html[data-tema="escuro"] #ast-grafica g.n.destacado rect, html[data-tema="escuro"] #ast-grafica g.n.destacado ellipse { fill: #6b5a12; stroke: #facc15; }
+  html[data-tema="escuro"] g.n.atual rect, html[data-tema="escuro"] g.n.atual ellipse { fill: #6b5a12 !important; stroke: #facc15 !important; }
+  html[data-tema="escuro"] .no.atual { background: #6b5a12; }
+  html[data-tema="escuro"] .detalhe { background: #1a1d24; }
+  html[data-tema="escuro"] .ia-resposta { background: #231a2e; border-color: #5b3f80; }
+  html[data-tema="escuro"] .ia-rotulo { color: #d8b4fe; }
+  html[data-tema="escuro"] .ia-botao { background: #6d3aa0; }
+  html[data-tema="escuro"] .tipo-LEXICO { color: #fdba74; background: #4a2a10; }
+  html[data-tema="escuro"] .tipo-SINTATICO { color: #ffb3ba; background: #3d1a1e; }
+  html[data-tema="escuro"] .tipo-SEMANTICO { color: #d8b4fe; background: #2e1f4a; }
+  html[data-tema="escuro"] .tipo-AVISO { color: #ffe08a; background: #3a3112; }
+  html[data-tema="escuro"] .caixa.semantico { background: #241b38; color: #e9d5ff; border-color: #5b3f80; }
+  html[data-tema="escuro"] .tk.ocorrencia { outline-color: #c084fc; } html[data-tema="escuro"] .tk.declaracao { outline-color: #c084fc; }
+  html[data-tema="escuro"] details.explicacao summary { color: #8ab4f8; }
 </style>
 </head>
 <body>
 <div class="container">
   <header>
     <div>
-      <h1>Analisador Léxico e Sintático</h1>
-      <p class="subtitulo">Software educacional de compiladores — subconjunto de Python (Etapa 4: parser e AST)</p>
+      <h1>Analisador Léxico, Sintático e Semântico</h1>
+      <p class="subtitulo">Software educacional de compiladores — subconjunto de Python (Etapa 5: análise semântica e tabela de símbolos)</p>
     </div>
-    <div class="controles" aria-label="Tamanho da fonte">
+    <div class="controles" aria-label="Aparência">
+      <button type="button" class="secundario" id="btnTema" aria-pressed="false">🌙 Tema escuro</button>
       <button type="button" class="secundario" id="fonteMenor" aria-label="Diminuir fonte">A−</button>
       <button type="button" class="secundario" id="fonteMaior" aria-label="Aumentar fonte">A+</button>
     </div>
@@ -167,7 +243,7 @@
     <ul class="etapas" id="etapas" aria-live="polite">
       <li class="etapa">Léxica: aguardando</li>
       <li class="etapa">Sintática: aguardando</li>
-      <li class="etapa pendente">Semântica: Etapa 5 (não implementada)</li>
+      <li class="etapa">Semântica: aguardando</li>
     </ul>
     <div id="mensagens" aria-live="assertive"></div>
   </section>
@@ -242,24 +318,43 @@
         <button type="button" class="secundario" id="zoomMais" aria-label="Aumentar a árvore">+</button>
         <button type="button" class="secundario" id="zoomAjustar">Ajustar à tela</button>
         <button type="button" class="secundario" id="zoomReal">100%</button>
-        <span class="contador">Dica: Ctrl + roda do mouse sobre a árvore também muda o zoom.</span>
+        <button type="button" class="secundario" id="panCentro">Centralizar</button>
+        <span class="contador">Dica: clique e arraste a árvore para movê-la (ou use as setas do teclado com o quadro selecionado); Ctrl + roda do mouse muda o zoom.</span>
       </div>
-      <div id="ast-grafica" class="oculto"></div>
+      <div id="ast-grafica" class="oculto" tabindex="0" aria-label="Árvore gráfica: arraste ou use as setas para mover"></div>
       <div id="no-detalhe" class="detalhe oculto" aria-live="polite"></div>
     </section>
   </div>
 
+  <section class="cartao" aria-labelledby="titulo-simbolos" id="secao-simbolos">
+    <h2 id="titulo-simbolos">5. Tabela de símbolos (análise semântica)</h2>
+    <details class="explicacao">
+      <summary>O que é a análise semântica e a tabela de símbolos?</summary>
+      <p>Depois do parser, o <em>analisador semântico</em> percorre a AST e verifica se o programa <strong>faz sentido</strong>:
+      se cada nome recebeu valor antes de ser usado, se as funções chamadas existem e recebem o número certo de argumentos,
+      se os operadores são aplicados a tipos compatíveis e se o <code>return</code> está dentro de uma função. Um programa
+      pode estar correto na gramática e mesmo assim estar errado no significado: isso é um <strong>erro semântico</strong>.</p>
+      <p>A <strong>tabela de símbolos</strong> guarda os nomes declarados (variáveis, parâmetros e funções) com tipo, escopo e
+      posição. Em Python, só <code>def</code> cria um novo escopo (<code>if</code> e <code>while</code> não criam). Clique em um
+      símbolo para destacar a declaração e os usos no código e o nó correspondente na AST.</p>
+      <p>Os tipos são <em>inferidos</em> pelos valores atribuídos (Python não declara tipos). Parâmetros têm tipo
+      <code>desconhecido</code>, porque dependem de quem chama a função; nesses casos nenhuma regra de tipo é aplicada.</p>
+    </details>
+    <p class="resumo-lexico" id="resumo-simbolos">Analise um código válido para ver a tabela de símbolos.</p>
+    <div id="tabela-simbolos"></div>
+  </section>
+
   <section class="cartao" aria-labelledby="titulo-ia" id="secao-ia">
-    <h2 id="titulo-ia">5. Professor virtual (IA — opcional)</h2>
+    <h2 id="titulo-ia">6. Professor virtual (IA — opcional)</h2>
     <div class="controles">
       <span class="ia-status" id="ia-status" aria-live="polite">Assistente de IA: verificando…</span>
     </div>
     <details class="explicacao">
       <summary>Como funciona?</summary>
       <p>As explicações são geradas pelo modelo <strong>Llama 3.2</strong>, executado localmente pelo <strong>Ollama</strong>.
-      A IA <strong>não</strong> faz a análise: o backend envia a ela os tokens, a AST e os erros produzidos pelo próprio
-      compilador do projeto, e ela explica esses resultados. Use os botões <em>Explicar com IA</em> no nó selecionado da
-      AST, nos erros e na tabela de tokens, ou faça uma pergunta abaixo. A IA pode errar: o resultado oficial é sempre o
+      A IA <strong>não</strong> faz a análise: o backend envia a ela os tokens, a AST, a tabela de símbolos e os erros
+      produzidos pelo próprio compilador do projeto, e ela explica esses resultados. Use os botões <em>Explicar com IA</em>
+      no nó selecionado da AST, nos erros, na tabela de tokens e na tabela de símbolos, ou faça uma pergunta abaixo. A IA pode errar: o resultado oficial é sempre o
       do compilador.</p>
     </details>
     <label for="pergunta">Pergunte sobre compiladores ou sobre o código analisado:</label>
@@ -272,8 +367,9 @@
   </section>
 
   <footer>
-    Limitações: a análise semântica (tabela de símbolos, variáveis não declaradas, tipos) será implementada na Etapa 5.
-    O parser para no primeiro erro sintático. Limite de 5000 caracteres por análise.
+    Limitações: o parser para no primeiro erro sintático; a análise semântica só roda sem erros léxicos e sintáticos e não
+    analisa o fluxo de execução (por exemplo, variável definida só dentro de um <code>if</code>). Tipos são inferidos de forma
+    simples. Limite de 5000 caracteres por análise. Detalhes em <code>docs/semantica.md</code>.
   </footer>
 </div>
 
@@ -292,6 +388,7 @@
     { grupo: "Válidos", nome: "Condicional if/else", codigo: "nota = 7\nif nota >= 6:\n    print(\"aprovado\")\nelse:\n    print(\"reprovado\")" },
     { grupo: "Válidos", nome: "Repetição while", codigo: "i = 0\nwhile i < 3:\n    print(i)\n    i = i + 1" },
     { grupo: "Válidos", nome: "Função com return", codigo: "def soma(a, b):\n    return a + b\n\nr = soma(2, 3)\nprint(r)" },
+    { grupo: "Válidos", nome: "Escopos e sombreamento", codigo: "x = 10\n\ndef dobro(x):\n    resultado = x * 2\n    return resultado\n\nprint(dobro(x), x)" },
     { grupo: "Válidos", nome: "Programa combinado", codigo: "# soma dos dobros de 1 a 3\ndef dobro(n):\n    return n * 2\n\ntotal = 0\ni = 1\nwhile i <= 3:\n    total = total + dobro(i)\n    i = i + 1\nif total > 10:\n    print(\"grande\")\nelse:\n    print(\"pequeno\")" },
     { grupo: "Erros léxicos", nome: "Caractere não reconhecido", codigo: "x = @" },
     { grupo: "Erros léxicos", nome: "Número malformado", codigo: "valor = 12abc" },
@@ -301,7 +398,17 @@
     { grupo: "Erros sintáticos", nome: "Operadores consecutivos", codigo: "x = 1 + * 2" },
     { grupo: "Erros sintáticos", nome: "else sem if", codigo: "else:\n    y = 1" },
     { grupo: "Erros sintáticos", nome: "Indentação inesperada", codigo: "x = 1\n    y = 2" },
-    { grupo: "Erros sintáticos", nome: "Bloco ausente (fim inesperado)", codigo: "while x < 10:" }
+    { grupo: "Erros sintáticos", nome: "Bloco ausente (fim inesperado)", codigo: "while x < 10:" },
+    { grupo: "Erros semânticos", nome: "Nome não definido", codigo: "x = 10\ntotal = x + valor\nprint(totl)" },
+    { grupo: "Erros semânticos", nome: "Variável usada antes de receber valor", codigo: "print(contador)\ncontador = 0" },
+    { grupo: "Erros semânticos", nome: "Tipos incompatíveis", codigo: "nome = \"Ana\"\nidade = 20\nmensagem = nome + idade" },
+    { grupo: "Erros semânticos", nome: "Número de argumentos", codigo: "def soma(a, b):\n    return a + b\n\nr = soma(1)" },
+    { grupo: "Erros semânticos", nome: "Função chamada antes do def", codigo: "r = dobro(4)\n\ndef dobro(n):\n    return n * 2" },
+    { grupo: "Erros semânticos", nome: "return fora de função", codigo: "x = 5\nreturn x" },
+    { grupo: "Erros semânticos", nome: "Local usada antes da atribuição", codigo: "total = 0\n\ndef somar(v):\n    total = total + v\n    return total" },
+    { grupo: "Erros semânticos", nome: "Parâmetro repetido", codigo: "def f(a, a):\n    return a" },
+    { grupo: "Erros semânticos", nome: "Divisão por zero e chamada inválida", codigo: "x = 10\ny = x / 0\nz = x(2)" },
+    { grupo: "Avisos semânticos", nome: "Função redefinida", codigo: "def area(l):\n    return l * l\n\ndef area(b, h):\n    return b * h / 2\n\nprint(area(3, 4))" }
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -327,10 +434,21 @@
     return idx + coluna - 1;
   }
 
-  function selecionarNoCodigo(linha, coluna, tamanho) {
+  // Seleciona o trecho no editor SEM rolar a página até ele (preventScroll); o trecho também é
+  // destacado no "código classificado", que fica perto das demais visualizações.
+  function selecionarNoCodigo(linha, coluna, tamanho, manterFoco) {
     const ini = indiceDaPosicao(codigoEl.value, linha, coluna);
-    codigoEl.focus();
+    if (!manterFoco) codigoEl.focus({ preventScroll: true });
     codigoEl.setSelectionRange(ini, ini + Math.max(1, tamanho || 1));
+  }
+
+  // marca no código classificado os tokens contidos entre duas posições (inclusive)
+  function destacarFaixa(inicio, fim, classe) {
+    const antes = (l, c, L, C) => l < L || (l === L && c <= C);
+    document.querySelectorAll("#codigo-classificado .tk").forEach(s => {
+      const [l, c] = s.dataset.pos.split(":").map(Number);
+      if (antes(inicio.linha, inicio.coluna, l, c) && antes(l, c, fim.linha, fim.coluna)) s.classList.add(classe);
+    });
   }
 
   // ---------- exemplos ----------
@@ -377,6 +495,7 @@
     renderizarTokens(resposta.tokens || []);
     renderizarCodigoClassificado(codigo, resposta.tokens || [], (resposta.erros || []).filter(e => e.tipo === "ERRO_LEXICO"));
     renderizarAST(resposta.ast, resposta.etapas || {});
+    renderizarSimbolos(resposta.semantico, resposta.etapas || {});
   }
 
   function mostrarAviso(texto) {
@@ -386,17 +505,21 @@
 
   // ---------- etapas ----------
   function renderizarEtapas(etapas) {
-    const rot = { ok: "concluída", erro: "com erros", nao_executada: "não executada", nao_implementada: "Etapa 5 (não implementada)" };
+    const rot = { ok: "concluída", erro: "com erros", nao_executada: "não executada", nao_implementada: "não implementada" };
     const cls = { ok: "ok", erro: "erro", nao_executada: "pendente", nao_implementada: "pendente" };
-    const itens = [["Léxica", etapas.lexica], ["Sintática", etapas.sintatica], ["Semântica", etapas.semantica || "nao_implementada"]];
+    const itens = [["Léxica", etapas.lexica], ["Sintática", etapas.sintatica], ["Semântica", etapas.semantica || "nao_executada"]];
     $("etapas").replaceChildren(...itens.map(([nome, st]) => el("li", { class: "etapa " + (cls[st] || "") }, `${nome}: ${rot[st] || "—"}`)));
   }
 
   // ---------- erros ----------
+  const ROTULO_TIPO = { ERRO_LEXICO: ["LEXICO", "🔤 LÉXICO"], ERRO_SINTATICO: ["SINTATICO", "🧩 SINTÁTICO"],
+    ERRO_SEMANTICO: ["SEMANTICO", "🧠 SEMÂNTICO"], AVISO_SEMANTICO: ["AVISO", "⚠ AVISO SEMÂNTICO"] };
+  const seloTipo = (tipo) => el("span", { class: "tipo-erro tipo-" + ROTULO_TIPO[tipo][0] }, ROTULO_TIPO[tipo][1]);
+
   function itemErro(e, indice) {
     const pos = el("button", { type: "button", onclick: () => selecionarNoCodigo(e.linha, e.coluna, (e.lexema || "").length) },
       `Linha ${e.linha}, coluna ${e.coluna}`);
-    const li = el("li", { class: "erro-item" }, pos, ": ", e.mensagem);
+    const li = el("li", { class: "erro-item" }, seloTipo(e.tipo), pos, ": ", e.mensagem);
     if (e.esperado && e.encontrado && !e.mensagem.startsWith("Esperado")) li.append(el("br"), `Esperado: ${e.esperado}. Encontrado: ${e.encontrado}.`);
     if (e.dica) li.append(el("br"), el("span", { class: "dica" }, "Dica: " + e.dica));
     if (e.producao) li.append(el("br"), "Regra em análise: ", el("code", { class: "regra-erro" }, `${e.regra} = ${e.producao} ;`));
@@ -409,11 +532,16 @@
     const lex = r.erros.filter(e => e.tipo === "ERRO_LEXICO");
     const sint = r.erros.filter(e => e.tipo === "ERRO_SINTATICO");
     const partes = [];
+    const sem = r.semantico || { executado: false, erros: [], avisos: [], tabelaSimbolos: [] };
     if (r.sucesso) {
       const vazio = r.ast && r.ast.filhos.length === 0;
-      partes.push(el("div", { class: "caixa ok", role: "status" },
-        `Análise concluída sem erros: ${r.tokens.length} tokens, todos consumidos pelo parser ` +
-        `(${r.sintatico ? r.sintatico.tokens_consumidos : r.tokens.length} de ${r.tokens.length}), e uma AST com ${contarNos(r.ast)} nós.` +
+      const semOk = sem.executado && sem.erros.length === 0;
+      partes.push(el("div", { class: "caixa " + (semOk ? "ok" : "aviso"), role: "status" },
+        (semOk ? "Análise concluída sem erros: " : "Análises léxica e sintática sem erros: ") +
+        `${r.tokens.length} tokens, todos consumidos pelo parser ` +
+        `(${r.sintatico ? r.sintatico.tokens_consumidos : r.tokens.length} de ${r.tokens.length}), uma AST com ${contarNos(r.ast)} nós` +
+        (sem.executado ? ` e ${sem.tabelaSimbolos.length} símbolo(s) na tabela.` : ".") +
+        (semOk ? "" : ` A análise semântica encontrou ${sem.erros.length} erro(s).`) +
         (vazio ? " O código não tem comandos (apenas comentários ou linhas vazias)." : "")));
     }
     if (lex.length) {
@@ -427,8 +555,116 @@
       partes.push(el("div", { class: "caixa erro", role: "alert" },
         el("strong", {}, "Erro sintático"), " — os tokens são válidos, mas a estrutura não segue a gramática. O parser para no primeiro erro.",
         el("ul", { style: "padding-left:0;list-style:none;margin:0" }, ...sint.map(e => itemErro(e, r.erros.indexOf(e))))));
+      partes.push(el("div", { class: "caixa aviso" },
+        "A análise semântica não foi executada: sem uma AST completa, as verificações de nomes e tipos dariam resultados sem sentido."));
+    }
+    if (sem.executado && sem.erros.length) {
+      partes.push(el("div", { class: "caixa semantico", role: "alert" },
+        el("strong", {}, `Erros semânticos (${sem.erros.length})`),
+        " — o código está correto na gramática, mas viola uma regra de significado da linguagem.",
+        el("ul", { style: "padding-left:0;list-style:none;margin:0" }, ...sem.erros.map((e, i) => itemSemantico(e, i)))));
+    }
+    if (sem.executado && sem.avisos.length) {
+      partes.push(el("div", { class: "caixa aviso" },
+        el("strong", {}, `Avisos semânticos (${sem.avisos.length})`), " — o programa é aceito, mas este trecho costuma ser um engano.",
+        el("ul", { style: "padding-left:0;list-style:none;margin:0" },
+          ...sem.avisos.map((e, i) => itemSemantico(e, sem.erros.length + i)))));
     }
     m.replaceChildren(...partes);
+  }
+
+  // ---------- diagnósticos semânticos ----------
+  function encontrarNoAST(ref) {
+    return ordemPassos.find(n => n.tipo === ref.tipo && n.linha === ref.linha && n.coluna === ref.coluna) || null;
+  }
+
+  function limparDestaques() {
+    document.querySelectorAll(".destacado, .ocorrencia, .declaracao").forEach(x => x.classList.remove("destacado", "ocorrencia", "declaracao"));
+  }
+
+  function destacarDiagnostico(e) {
+    limparDestaques();
+    destacarFaixa(e.inicio, e.fim, "destacado");
+    const no = encontrarNoAST(e.no);
+    if (no) document.querySelectorAll(`[data-id="${no._id}"]`).forEach(x => x.classList.add("destacado"));
+    const ini = indiceDaPosicao(codigoEl.value, e.inicio.linha, e.inicio.coluna);
+    const fim = indiceDaPosicao(codigoEl.value, e.fim.linha, e.fim.coluna) + 1;
+    codigoEl.focus({ preventScroll: true });
+    codigoEl.setSelectionRange(ini, Math.max(fim, ini + 1));
+  }
+
+  function itemSemantico(e, indice) {
+    const pos = el("button", { type: "button", onclick: () => destacarDiagnostico(e) }, `Linha ${e.linha}, coluna ${e.coluna}`);
+    // a mensagem completa (com linha e coluna) vai para leitores de tela; na tela, a posição já está no botão
+    const texto = e.mensagem.replace(/^(Erro|Aviso) semântico na linha \d+, coluna \d+: /, "");
+    const li = el("li", { class: "erro-item semantico", "data-regra": e.regra, title: e.mensagem }, seloTipo(e.tipo), pos, ": ",
+      texto.charAt(0).toUpperCase() + texto.slice(1));
+    const no = e.no;
+    li.append(el("dl", { class: "regra-sem" },
+      el("div", {}, el("dt", {}, "Regra violada: "), el("dd", {}, `${e.titulo} (`, el("code", {}, e.regra), ")")),
+      el("div", {}, el("dt", {}, "Por quê: "), el("dd", {}, e.explicacao)),
+      el("div", {}, el("dt", {}, "Como corrigir: "), el("dd", { class: "dica" }, e.dica)),
+      el("div", {}, el("dt", {}, "Origem na AST: "), el("dd", {},
+        el("button", { type: "button", class: "ligacao", onclick: () => { const n = encontrarNoAST(no); if (n) destacarPosicao(n); destacarDiagnostico(e); } },
+          `nó ${no.tipo}${no.valor ? " '" + no.valor + "'" : ""} (${no.linha}:${no.coluna})`), ` · escopo ${e.escopo}`))));
+    li.append(botaoIA("Entender com IA", `Entender com IA o diagnóstico semântico da linha ${e.linha}`, () => explicarSemantico(indice, e)));
+    return li;
+  }
+
+  // ---------- tabela de símbolos ----------
+  const NOME_CAT_SIMBOLO = { variavel: "variável", parametro: "parâmetro", funcao: "função" };
+
+  function destacarSimbolo(s, linhaTabela) {
+    limparDestaques();
+    if (linhaTabela) linhaTabela.classList.add("destacado");
+    const marcar = (p, cls) => document.querySelectorAll(`#codigo-classificado .tk[data-pos="${p.linha}:${p.coluna}"]`).forEach(x => x.classList.add(cls));
+    (s.atribuicoes || []).forEach(p => marcar(p, "ocorrencia"));
+    (s.usos || []).forEach(p => marcar(p, "ocorrencia"));
+    marcar(s, "declaracao");
+    const no = encontrarNoAST(s.no);
+    if (no) document.querySelectorAll(`[data-id="${no._id}"]`).forEach(x => x.classList.add("destacado"));
+    selecionarNoCodigo(s.linha, s.coluna, s.nome.length);
+  }
+
+  function renderizarSimbolos(sem, etapas) {
+    const caixa = $("tabela-simbolos");
+    const resumo = $("resumo-simbolos");
+    if (!sem || !sem.executado) {
+      resumo.textContent = sem && sem.motivo ? sem.motivo + " Corrija os erros acima para ver a tabela de símbolos."
+        : "Analise um código válido para ver a tabela de símbolos.";
+      caixa.replaceChildren();
+      return;
+    }
+    const comErro = new Set(sem.erros.map(e => `${e.escopo}:${e.lexema}`));
+    const tabela = sem.tabelaSimbolos;
+    resumo.textContent = `${tabela.length} símbolo(s) em ${sem.escopos.length} escopo(s). ` +
+      "A busca de um nome começa no escopo atual e sobe para os escopos externos. Clique em uma linha para destacar a declaração (contorno cheio) e os usos (tracejado) no código classificado.";
+    const blocos = sem.escopos.map(esc => {
+      const itens = tabela.map((s, i) => [s, i]).filter(([s]) => s.escopo === esc.nome);
+      const titulo = esc.tipo === "global" ? "Escopo global" :
+        `Escopo da função ${esc.nome} (linha ${esc.linha}) — dentro de: ${esc.pai}`;
+      const tbody = itens.length ? itens.map(([s, i]) => {
+        const obs = [];
+        if (s.categoria === "funcao") obs.push(`parâmetros: (${s.parametros.join(", ")}); retorna: ${s.tipo_retorno}`);
+        if (s.sombreia) obs.push(`esconde '${s.nome}' do escopo ${s.sombreia}`);
+        if ((s.atribuicoes || []).length > 1) obs.push(`${s.atribuicoes.length} atribuições`);
+        const tr = el("tr", { "data-simbolo": `${s.escopo}:${s.nome}`, tabindex: "0", class: comErro.has(`${s.escopo}:${s.nome}`) ? "sim-erro" : "" },
+          el("td", {}, el("code", {}, s.nome)), el("td", { class: "cat" }, NOME_CAT_SIMBOLO[s.categoria] || s.categoria),
+          el("td", {}, el("code", {}, s.tipo)), el("td", {}, s.linha), el("td", {}, s.coluna),
+          el("td", {}, s.inicializado ? "sim" : "não"), el("td", {}, s.usado ? `sim (${s.usos.length})` : "não"),
+          el("td", {}, obs.join("; ") || "—"),
+          el("td", {}, botaoIA("?", `Explicar com IA o símbolo ${s.nome}`, () => explicarSimbolo(i, s))));
+        tr.addEventListener("click", () => destacarSimbolo(s, tr));
+        tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter") destacarSimbolo(s, tr); });
+        return tr;
+      }) : [el("tr", {}, el("td", { colspan: "9" }, "Nenhum símbolo declarado neste escopo."))];
+      return el("div", { class: "rolagem escopo-tabela" }, el("table", { "data-escopo": esc.nome },
+        el("caption", {}, titulo),
+        el("thead", {}, el("tr", {}, ...["Nome", "Categoria", "Tipo", "Linha", "Coluna", "Inicializado", "Usado", "Observações"].map(h => el("th", { scope: "col" }, h)),
+          el("th", { scope: "col" }, el("span", { class: "sr-only" }, "Explicar com IA"), "IA"))),
+        el("tbody", {}, ...tbody)));
+    });
+    caixa.replaceChildren(...blocos);
   }
 
   // ---------- código classificado ----------
@@ -495,7 +731,7 @@
   }
 
   function destacarToken(it) {
-    document.querySelectorAll(".destacado").forEach(x => x.classList.remove("destacado"));
+    limparDestaques();
     document.querySelectorAll(`[data-pos="${it.linha}:${it.coluna}"], [data-no-pos="${it.linha}:${it.coluna}"]`).forEach(x => x.classList.add("destacado"));
     const linhaTabela = document.querySelector(`#tabela-tokens tr[data-pos="${it.linha}:${it.coluna}"]`);
     if (linhaTabela) linhaTabela.scrollIntoView({ block: "nearest" });
@@ -543,12 +779,15 @@
 
   function posOrdem(no, lista = []) { no.filhos.forEach(f => posOrdem(f, lista)); lista.push(no); return lista; }
 
-  function selecionarTrecho(no) {
+  // manterFoco: no passo a passo o foco continua no botão "Próximo" (sem pular a página para o editor)
+  function selecionarTrecho(no, manterFoco) {
     const texto = codigoEl.value;
     const ini = indiceDaPosicao(texto, no.inicio.linha, no.inicio.coluna);
     const fim = indiceDaPosicao(texto, no.fim.linha, no.fim.coluna) + 1;
-    codigoEl.focus();
+    if (!manterFoco) codigoEl.focus({ preventScroll: true });
     codigoEl.setSelectionRange(ini, Math.max(fim, ini + 1));
+    document.querySelectorAll("#codigo-classificado .tk.destacado").forEach(x => x.classList.remove("destacado"));
+    destacarFaixa(no.inicio, no.fim, "destacado");
   }
 
   function mostrarDetalhe(no) {
@@ -567,7 +806,7 @@
   }
 
   function destacarPosicao(no) {
-    document.querySelectorAll(".destacado").forEach(x => x.classList.remove("destacado"));
+    limparDestaques();
     document.querySelectorAll(`[data-no-pos="${no.linha}:${no.coluna}"], .tk[data-pos="${no.linha}:${no.coluna}"]`).forEach(x => x.classList.add("destacado"));
     const linhaToken = document.querySelector(`#tabela-tokens tr[data-pos="${no.linha}:${no.coluna}"]`);
     if (linhaToken) { linhaToken.classList.add("destacado"); linhaToken.scrollIntoView({ block: "nearest" }); }
@@ -618,6 +857,7 @@
     h.replaceChildren(el("ul", { class: "arvore", "aria-label": "Árvore sintática abstrata" }, noHierarquico(ast)));
     g.replaceChildren(arvoreSVG(ast));
     zoomAutomatico = true;
+    panX = 0; panY = 0;
     if (!g.classList.contains("oculto")) ajustarATela(); else aplicarZoom(1);
   }
 
@@ -655,9 +895,18 @@
       `${filhos}, pela regra ${producao(atual.regra)}`;
     t.classList.remove("oculto");
     mostrarDetalhe(atual);
-    selecionarTrecho(atual);
+    selecionarTrecho(atual, true);
+    // rola só o quadro da árvore hierárquica (nunca a página) para manter o nó atual visível
+    const quadro = $("ast-hierarquica");
+    const noEl = quadro.querySelector(`.no[data-id="${atual._id}"]`);
+    if (noEl && !quadro.classList.contains("oculto")) {
+      const q = quadro.getBoundingClientRect(), n = noEl.getBoundingClientRect();
+      if (n.top < q.top || n.bottom > q.bottom) quadro.scrollTop += n.top - q.top - q.height / 2;
+    }
     $("passoAnterior").disabled = passo === 0;
     $("passoProximo").disabled = passo === ordemPassos.length - 1;
+    // ao chegar ao fim, o botão "Próximo" fica desativado: o foco vai para "Anterior" sem rolar a página
+    if (passo === ordemPassos.length - 1 && document.activeElement === $("passoProximo")) $("passoAnterior").focus({ preventScroll: true });
   }
 
   function iniciarPassoAPasso() {
@@ -717,7 +966,7 @@
     for (const it of nos) {
       const cat = categoria(it.no);
       const [fundo, borda] = CORES[cat];
-      const gr = mk("g", { class: "n", "data-no-pos": `${it.no.linha}:${it.no.coluna}`, "data-tipo": it.no.tipo,
+      const gr = mk("g", { class: "n ncat-" + cat, "data-no-pos": `${it.no.linha}:${it.no.coluna}`, "data-tipo": it.no.tipo,
         "data-id": String(it.no._id), transform: `translate(${10 + it.x},${y(it.prof)})`, tabindex: "0" });
       // forma por categoria: comando = retângulo; expressão = elipse; folha = pílula; estrutura = retângulo tracejado
       const forma = cat === "expressao"
@@ -748,7 +997,9 @@
     "Qual a diferença entre AST e árvore de derivação?",
     "Como a precedência dos operadores aparece na gramática?",
     "O que é um parser descendente recursivo?",
-    "Por que a gramática não pode ter recursão à esquerda num parser descendente?"
+    "Por que a gramática não pode ter recursão à esquerda num parser descendente?",
+    "Qual a diferença entre erro sintático e erro semântico?",
+    "Para que serve a tabela de símbolos?"
   ];
 
   async function verificarIA() {
@@ -798,6 +1049,10 @@
     `Nó ${no.tipo}${no.valor ? " (" + no.valor + ")" : ""}`);
   const explicarErro = (indice, e) => pedirExplicacao({ tipo: "erro", codigo: ultimoCodigo, indice },
     `Erro na linha ${e.linha}, coluna ${e.coluna}`);
+  const explicarSemantico = (indice, e) => pedirExplicacao({ tipo: "erro_semantico", codigo: ultimoCodigo, indice },
+    `${e.gravidade === "aviso" ? "Aviso" : "Erro"} semântico na linha ${e.linha}, coluna ${e.coluna}`);
+  const explicarSimbolo = (indice, s) => pedirExplicacao({ tipo: "simbolo", codigo: ultimoCodigo, indice },
+    `Símbolo '${s.nome}' (escopo ${s.escopo})`);
   const explicarTokenIA = (indice, t) => pedirExplicacao({ tipo: "token", codigo: ultimoCodigo, indice },
     `Token ${t.tipo} '${t.lexema}'`);
 
@@ -808,17 +1063,55 @@
     pedirExplicacao({ tipo: "pergunta", pergunta, codigo: ultimoCodigo }, "Professor virtual");
   }
 
-  // ---------- zoom da árvore gráfica ----------
-  let zoom = 1, zoomAutomatico = true;
-  const ZOOM_MIN = 0.2, ZOOM_MAX = 3;
+  // ---------- zoom e arrasto (pan) da árvore gráfica ----------
+  let zoom = 1, zoomAutomatico = true, panX = 0, panY = 0;
+  const ZOOM_MIN = 0.2, ZOOM_MAX = 3, ALTURA_MAX = 520, ALTURA_MIN = 220;
 
-  function aplicarZoom(novo) {
+  function tamanhoSVG() {
     const svg = document.querySelector("#ast-grafica svg");
+    return svg ? [svg.dataset.largura * zoom, svg.dataset.altura * zoom] : [0, 0];
+  }
+
+  // a árvore pode sair parcialmente do quadro, mas sempre sobra uma parte visível para "pegar" de volta
+  function limitarPan() {
+    const quadro = $("ast-grafica");
+    const [w, h] = tamanhoSVG();
+    const margem = 60;
+    panX = Math.min(quadro.clientWidth - margem, Math.max(margem - w, panX));
+    panY = Math.min(quadro.clientHeight - margem, Math.max(margem - h, panY));
+  }
+
+  function aplicarPan() {
+    const svg = document.querySelector("#ast-grafica svg");
+    if (!svg) return;
+    limitarPan();
+    svg.style.transform = `translate(${Math.round(panX)}px, ${Math.round(panY)}px)`;
+  }
+
+  function aplicarZoom(novo, focoX, focoY) {
+    const svg = document.querySelector("#ast-grafica svg");
+    const quadro = $("ast-grafica");
+    const antigo = zoom;
     zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, novo));
     $("zoomValor").textContent = Math.round(zoom * 100) + "%";
     if (!svg) return;
     svg.setAttribute("width", Math.round(svg.dataset.largura * zoom));
     svg.setAttribute("height", Math.round(svg.dataset.altura * zoom));
+    // altura do quadro acompanha a árvore (entre ALTURA_MIN e ALTURA_MAX)
+    quadro.style.height = Math.round(Math.min(ALTURA_MAX, Math.max(ALTURA_MIN, svg.dataset.altura * zoom + 8))) + "px";
+    // mantém fixo o ponto sob o mouse (ou o centro do quadro) ao mudar o zoom
+    const fx = focoX ?? quadro.clientWidth / 2, fy = focoY ?? quadro.clientHeight / 2;
+    panX = fx - (fx - panX) * (zoom / antigo);
+    panY = fy - (fy - panY) * (zoom / antigo);
+    aplicarPan();
+  }
+
+  function centralizar() {
+    const quadro = $("ast-grafica");
+    const [w, h] = tamanhoSVG();
+    panX = Math.max(0, (quadro.clientWidth - w) / 2);
+    panY = h < quadro.clientHeight ? (quadro.clientHeight - h) / 2 : 0;
+    aplicarPan();
   }
 
   // escala para a árvore inteira caber na largura (e na altura máxima) do quadro
@@ -826,8 +1119,71 @@
     const svg = document.querySelector("#ast-grafica svg");
     const quadro = $("ast-grafica");
     if (!svg || quadro.classList.contains("oculto")) return;
-    const largura = quadro.clientWidth - 4, altura = 520 - 4;
+    const largura = quadro.clientWidth - 4, altura = ALTURA_MAX - 8;
     aplicarZoom(Math.min(1, largura / svg.dataset.largura, altura / svg.dataset.altura));
+    centralizar();
+  }
+
+  // arrastar com mouse, caneta ou dedo; um clique sem arrasto continua selecionando o nó
+  let arrasto = null, arrastou = false;
+  function configurarArrasto() {
+    const quadro = $("ast-grafica");
+    quadro.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      arrasto = { x: ev.clientX, y: ev.clientY, px: panX, py: panY, id: ev.pointerId };
+      arrastou = false;
+    });
+    quadro.addEventListener("pointermove", (ev) => {
+      if (!arrasto || ev.pointerId !== arrasto.id) return;
+      const dx = ev.clientX - arrasto.x, dy = ev.clientY - arrasto.y;
+      if (!arrastou && Math.hypot(dx, dy) < 4) return;
+      if (!arrastou) { arrastou = true; quadro.classList.add("arrastando"); quadro.setPointerCapture(ev.pointerId); }
+      panX = arrasto.px + dx; panY = arrasto.py + dy;
+      aplicarPan();
+    });
+    const soltar = () => { arrasto = null; quadro.classList.remove("arrastando"); };
+    quadro.addEventListener("pointerup", soltar);
+    quadro.addEventListener("pointercancel", soltar);
+    // depois de arrastar, o "click" que o navegador dispara não deve selecionar um nó
+    quadro.addEventListener("click", (ev) => { if (arrastou) { ev.stopPropagation(); ev.preventDefault(); arrastou = false; } }, true);
+    quadro.addEventListener("keydown", (ev) => {
+      const passo = ev.shiftKey ? 120 : 40;
+      const mov = { ArrowLeft: [passo, 0], ArrowRight: [-passo, 0], ArrowUp: [0, passo], ArrowDown: [0, -passo] }[ev.key];
+      if (!mov || ev.target !== quadro) return;
+      ev.preventDefault();
+      panX += mov[0]; panY += mov[1];
+      aplicarPan();
+    });
+    quadro.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      if (ev.ctrlKey) {                      // Ctrl + roda: zoom no ponto do mouse
+        zoomAutomatico = false;
+        const r = quadro.getBoundingClientRect();
+        aplicarZoom(zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1), ev.clientX - r.left, ev.clientY - r.top);
+      } else {                               // roda: move a árvore (Shift + roda: na horizontal)
+        panX -= ev.shiftKey ? ev.deltaY : ev.deltaX;
+        panY -= ev.shiftKey ? 0 : ev.deltaY;
+        aplicarPan();
+      }
+    }, { passive: false });
+  }
+
+  // ---------- tema claro/escuro ----------
+  function aplicarTema(escuro) {
+    document.documentElement.setAttribute("data-tema", escuro ? "escuro" : "claro");
+    $("btnTema").setAttribute("aria-pressed", String(escuro));
+    $("btnTema").textContent = escuro ? "☀ Tema claro" : "🌙 Tema escuro";
+  }
+  function iniciarTema() {
+    let salvo = null;
+    try { salvo = localStorage.getItem("tema"); } catch (e) { salvo = null; }
+    const prefereEscuro = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    aplicarTema(salvo ? salvo === "escuro" : prefereEscuro);
+    $("btnTema").addEventListener("click", () => {
+      const escuro = document.documentElement.getAttribute("data-tema") !== "escuro";
+      aplicarTema(escuro);
+      try { localStorage.setItem("tema", escuro ? "escuro" : "claro"); } catch (e) { /* armazenamento indisponível */ }
+    });
   }
 
   // ---------- controles ----------
@@ -872,12 +1228,9 @@
   $("zoomMais").addEventListener("click", () => { zoomAutomatico = false; aplicarZoom(zoom * 1.25); });
   $("zoomAjustar").addEventListener("click", () => { zoomAutomatico = true; ajustarATela(); });
   $("zoomReal").addEventListener("click", () => { zoomAutomatico = false; aplicarZoom(1); });
-  $("ast-grafica").addEventListener("wheel", (ev) => {
-    if (!ev.ctrlKey) return;            // rolagem normal continua funcionando
-    ev.preventDefault();
-    zoomAutomatico = false;
-    aplicarZoom(zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1));
-  }, { passive: false });
+  $("panCentro").addEventListener("click", centralizar);
+  configurarArrasto();
+  iniciarTema();
   window.addEventListener("resize", () => { if (zoomAutomatico) ajustarATela(); });
   $("exportar").addEventListener("click", exportarJSON);
   $("passoIniciar").addEventListener("click", iniciarPassoAPasso);
