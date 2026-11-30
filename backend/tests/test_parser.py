@@ -202,7 +202,8 @@ def test_ct41_string_nao_fechada():
 
 def test_ct42_parser_nao_executa_com_erro_lexico():
     r = analisar("x = @\ny = 2\n")
-    assert r["etapas"] == {"lexica": "erro", "sintatica": "nao_executada", "semantica": "nao_implementada"}
+    # Etapa 5: com erro léxico, a semântica também não é executada (antes: "nao_implementada").
+    assert r["etapas"] == {"lexica": "erro", "sintatica": "nao_executada", "semantica": "nao_executada"}
     assert r["ast"] is None
     assert [e["tipo"] for e in r["erros"]] == ["ERRO_LEXICO"]
 

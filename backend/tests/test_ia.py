@@ -270,3 +270,25 @@ def test_ast_em_texto():
     texto = ia.ast_em_texto(analisar("x = 1 + 2")["ast"])
     assert texto.splitlines()[0].startswith("Programa")
     assert "└── OperacaoBinaria: +" in texto
+
+
+# ---------------------------------------------------------------- Etapa 5: semântica
+def test_explicar_erro_semantico_envia_regra_e_sugestao(cliente, ollama):
+    r = pedir(cliente, tipo="erro_semantico", codigo="nome = 'Ana'\nmsg = nome + 1\n", indice=0)
+    assert r.status_code == 200
+    texto = ollama.pedidos[0]["corpo"]["messages"][1]["content"]
+    assert "regra TIPOS_INCOMPATIVEIS" in texto
+    assert "Regra da linguagem:" in texto and "Sugestão do sistema:" in texto
+    assert "Tabela de símbolos:" in texto and "- nome: variavel, tipo str, escopo global" in texto
+
+
+def test_explicar_simbolo(cliente, ollama):
+    r = pedir(cliente, tipo="simbolo", codigo="def soma(a, b):\n    return a + b\n", indice=0)
+    assert r.status_code == 200
+    texto = ollama.pedidos[0]["corpo"]["messages"][1]["content"]
+    assert "Símbolo selecionado:\n- soma: funcao" in texto and "parâmetros (a, b)" in texto
+
+
+def test_indice_semantico_invalido_retorna_400(cliente, ollama):
+    r = pedir(cliente, tipo="erro_semantico", codigo="x = 1\n", indice=0)
+    assert r.status_code == 400 and ollama.pedidos == []

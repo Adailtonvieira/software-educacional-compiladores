@@ -32,7 +32,8 @@ def test_contrato_etapa3_preservado(cliente):
 def test_campos_novos_ast_e_etapas(cliente):
     dados = post(cliente, {"codigo": "x = 10"}).get_json()
     assert dados["ast"]["tipo"] == "Programa"
-    assert dados["etapas"] == {"lexica": "ok", "sintatica": "ok", "semantica": "nao_implementada"}
+    # Etapa 5: a análise semântica passou a existir; antes o valor era "nao_implementada".
+    assert dados["etapas"] == {"lexica": "ok", "sintatica": "ok", "semantica": "ok"}
 
 
 def test_erro_lexico_mantem_formato_da_etapa3(cliente):

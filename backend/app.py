@@ -1,12 +1,20 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 
-from analisador import analisar_lexico, analisar_sintatico, GRAMATICA, SIMBOLO_INICIAL
+import logging
+
+from analisador import (analisar_lexico, analisar_sintatico, analisar_semantico, GRAMATICA, SIMBOLO_INICIAL,
+                        REGRAS, EMBUTIDAS)
 from analisador.lexico import TOKEN_TYPES, PALAVRAS_RESERVADAS
 import ia
 
 app = Flask(__name__)
 CORS(app)
+
+# Logs visíveis (Etapa 5): um resumo por análise no console do backend (docker compose logs -f backend).
+# Nunca registram o código do estudante, apenas tamanhos, contagens e regras violadas.
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+log = logging.getLogger("analisador")
 
 MAX_CARACTERES = 5000
 
@@ -29,11 +37,15 @@ TERMINAIS = {
 
 
 def analisar(codigo):
-    """Executa o pipeline: scanner -> (decisão) -> parser.
+    """Executa o pipeline: scanner -> parser -> analisador semântico.
 
-    Decisão de projeto: se houver erro léxico, o parser NÃO é executado,
-    porque a sequência de tokens está incompleta e geraria erros sintáticos
-    em cascata que não correspondem ao problema real.
+    Decisões de projeto:
+    - se houver erro léxico, o parser NÃO é executado, porque a sequência de
+      tokens está incompleta e geraria erros sintáticos em cascata;
+    - se houver erro léxico ou sintático, a análise semântica NÃO é executada,
+      porque uma AST ausente ou incompleta produziria diagnósticos sem sentido.
+    Os campos ``sucesso`` e ``erros`` do topo mantêm o significado das Etapas 3
+    e 4 (léxico + sintático); o resultado semântico fica no bloco ``semantico``.
     """
     tokens, erros_lexicos = analisar_lexico(codigo)
     executar_parser = not erros_lexicos
@@ -41,11 +53,25 @@ def analisar(codigo):
     if executar_parser:
         ast, erros_sintaticos, consumidos = analisar_sintatico(codigo, tokens, detalhes=True)
 
+    executar_semantica = executar_parser and not erros_sintaticos
+    tabela, escopos, erros_semanticos, avisos = [], [], [], []
+    if executar_semantica:
+        tabela, escopos, erros_semanticos, avisos = analisar_semantico(ast, tokens)
+    if not executar_parser:
+        motivo_sem = "A análise semântica não foi executada porque há erros léxicos."
+    elif erros_sintaticos:
+        motivo_sem = "A análise semântica não foi executada porque há um erro sintático."
+    else:
+        motivo_sem = None
+
     etapas = {
         "lexica": "erro" if erros_lexicos else "ok",
         "sintatica": ("erro" if erros_sintaticos else "ok") if executar_parser else "nao_executada",
-        "semantica": "nao_implementada",
+        "semantica": ("erro" if erros_semanticos else "ok") if executar_semantica else "nao_executada",
     }
+    log.info("análise: %d caracteres, %d tokens | léxica=%s sintática=%s semântica=%s | símbolos=%d "
+             "erros semânticos=%s avisos=%d", len(codigo), len(tokens), etapas["lexica"], etapas["sintatica"],
+             etapas["semantica"], len(tabela), [e["regra"] for e in erros_semanticos] or 0, len(avisos))
     return {
         # Campos da Etapa 3 (preservados para compatibilidade)
         "sucesso": not erros_lexicos and not erros_sintaticos,
@@ -64,6 +90,17 @@ def analisar(codigo):
             "motivo": None if executar_parser else
                       "A análise sintática não foi executada porque há erros léxicos.",
         },
+        # Campos da Etapa 5
+        "semantico": {
+            "executado": executar_semantica,
+            "sucesso": executar_semantica and not erros_semanticos,
+            "tabelaSimbolos": tabela,
+            "escopos": escopos,
+            "erros": erros_semanticos,
+            "avisos": avisos,
+            "motivo": motivo_sem,
+        },
+        "sucesso_total": executar_semantica and not erros_semanticos,
     }
 
 
@@ -83,7 +120,7 @@ def analisar_codigo():
     try:
         return jsonify(analisar(codigo)), 200
     except Exception:  # nunca expor detalhes internos ao estudante
-        app.logger.exception("Falha inesperada na análise")
+        log.exception("Falha inesperada na análise (%d caracteres)", len(codigo))
         return jsonify({"erro": "Erro interno ao analisar o código. Tente novamente ou simplifique o programa."}), 500
 
 
@@ -96,6 +133,15 @@ def gramatica():
         "nao_terminais": list(GRAMATICA),
         "terminais": TERMINAIS,
         "categorias_lexicas": [nome for nome, _ in TOKEN_TYPES],
+    }), 200
+
+
+@app.route('/api/semantica/regras', methods=['GET'])
+def regras_semanticas():
+    """Catálogo das regras semânticas verificadas e das funções embutidas aceitas."""
+    return jsonify({
+        "regras": [{"codigo": c, **r} for c, r in REGRAS.items()],
+        "embutidas": [{"nome": n, "min_args": a, "max_args": b, "retorno": r} for n, (a, b, r) in EMBUTIDAS.items()],
     }), 200
 
 
@@ -116,9 +162,10 @@ def ia_aquecer():
 def ia_explicar():
     """Explicação didática gerada pelo Ollama a partir da análise REAL do código.
 
-    Corpo: {"tipo": "no"|"erro"|"token"|"pergunta", "codigo": "...",
+    Corpo: {"tipo": "no"|"erro"|"token"|"erro_semantico"|"simbolo"|"pergunta", "codigo": "...",
             "caminho": [índices dos filhos a partir da raiz] (tipo "no"),
-            "indice": posição na lista de erros ou de tokens (tipos "erro" e "token"),
+            "indice": posição na lista de erros, de tokens, de diagnósticos semânticos
+                      (erros seguidos de avisos) ou da tabela de símbolos,
             "pergunta": "..." (opcional, obrigatória no tipo "pergunta")}
     """
     if not request.is_json:

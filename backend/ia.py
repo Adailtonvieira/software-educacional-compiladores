@@ -36,8 +36,8 @@ PROMPT_SISTEMA = """Você é um professor especialista em Compiladores e Linguag
 Sua função é explicar didaticamente os resultados produzidos por um software educacional de compiladores
 que analisa um subconjunto de Python.
 
-O sistema poderá fornecer: código-fonte; tokens; gramática utilizada (EBNF); AST; erros léxicos ou sintáticos;
-o elemento selecionado pelo estudante; a pergunta do estudante.
+O sistema poderá fornecer: código-fonte; tokens; gramática utilizada (EBNF); AST; tabela de símbolos; erros
+léxicos, sintáticos ou semânticos (com a regra semântica violada); o elemento selecionado; a pergunta do estudante.
 
 Regras obrigatórias:
 1. Responda em português brasileiro, com linguagem clara e exemplos simples.
@@ -45,8 +45,10 @@ Regras obrigatórias:
 3. Considere a gramática e os resultados fornecidos pelo sistema.
 4. Ao explicar a AST, descreva a função dos nós e a relação entre eles.
 5. Ao explicar erros sintáticos, indique a regra gramatical relacionada, quando disponível, e como corrigir.
+   Ao explicar erros semânticos, use a regra semântica informada pelo sistema e diga por que o programa não faz
+   sentido, mesmo estando correto na gramática.
 6. Não invente tokens, nós ou erros que não estejam nos dados recebidos.
-7. Não afirme que o compilador realizou uma análise não apresentada (a análise semântica ainda não existe).
+7. Não afirme que o compilador realizou uma análise não apresentada (não há geração de código nem execução).
 8. Se alguma informação estiver ausente, informe essa limitação.
 9. Não substitua a análise realizada pelo scanner ou parser: não dê um diagnóstico diferente do recebido.
 10. Diferencie claramente os conceitos teóricos dos resultados efetivamente produzidos.
@@ -61,6 +63,10 @@ PERGUNTAS_PADRAO = {
     "erro": "Explique este erro sintático: qual construção estava sendo analisada, o que era esperado, por que o código "
             "não atende à regra e como corrigir.",
     "token": "Explique este token: o que significa a sua categoria e qual a função dele no código apresentado.",
+    "erro_semantico": "Explique este erro semântico: por que o programa está correto na gramática, mas não faz "
+                      "sentido, qual regra da linguagem foi violada e como corrigir.",
+    "simbolo": "Explique este símbolo da tabela de símbolos: o que cada atributo significa e como o escopo e o "
+               "tipo foram determinados a partir do código.",
     "pergunta": None,
 }
 
@@ -102,6 +108,16 @@ def ast_em_texto(no, prefixo="", ultimo=True, raiz=True, linhas=None):
 
 def tokens_em_texto(tokens):
     return " ".join(f"{t['tipo']}({t['lexema']})@{t['linha']}:{t['coluna']}" for t in tokens)
+
+
+def simbolos_em_texto(tabela):
+    linhas = []
+    for s in tabela:
+        extra = f", parâmetros ({', '.join(s['parametros'])}), retorna {s['tipo_retorno']}" if s["categoria"] == "funcao" else ""
+        somb = f", esconde '{s['nome']}' do escopo {s['sombreia']}" if s.get("sombreia") else ""
+        linhas.append(f"- {s['nome']}: {s['categoria']}, tipo {s['tipo']}, escopo {s['escopo']}, declarado na linha "
+                      f"{s['linha']}, coluna {s['coluna']}, {'usado' if s['usado'] else 'não usado'}{extra}{somb}")
+    return "\n".join(linhas)
 
 
 def no_por_caminho(ast, caminho):
@@ -147,7 +163,7 @@ def _regras_relevantes(tipo, analise, caminho, indice):
 def montar_mensagens(tipo, pergunta, codigo, analise, caminho=None, indice=None):
     """Monta as mensagens para o Ollama a partir da análise REAL do código."""
     if tipo not in PERGUNTAS_PADRAO:
-        raise ErroIA("Tipo de explicação inválido. Use: no, erro, token ou pergunta.", 400)
+        raise ErroIA("Tipo de explicação inválido. Use: no, erro, token, erro_semantico, simbolo ou pergunta.", 400)
     pergunta = (pergunta or "").strip()[:LIMITE_PERGUNTA] or PERGUNTAS_PADRAO[tipo]
     if not pergunta:
         raise ErroIA("Escreva uma pergunta para o professor virtual.", 400)
@@ -164,6 +180,14 @@ def montar_mensagens(tipo, pergunta, codigo, analise, caminho=None, indice=None)
         if analise["erros"]:
             partes.append("Erros encontrados:\n" + "\n".join(
                 f"- {e['tipo']} na linha {e['linha']}, coluna {e['coluna']}: {e['mensagem']}" for e in analise["erros"]))
+        sem = analise.get("semantico") or {}
+        if sem.get("executado"):
+            partes.append("Tabela de símbolos:\n" + simbolos_em_texto(sem["tabelaSimbolos"]))
+            diag = sem["erros"] + sem["avisos"]
+            if diag:
+                partes.append("Diagnósticos semânticos:\n" + "\n".join(
+                    f"- {d['tipo']} [{d['regra']}] na linha {d['linha']}, coluna {d['coluna']}: {d['mensagem']}"
+                    for d in diag))
 
     foco = None
     if tipo == "no":
@@ -189,6 +213,21 @@ def montar_mensagens(tipo, pergunta, codigo, analise, caminho=None, indice=None)
             foco += f"\nRegra em análise: {e['regra']} = {e['producao']} ;"
         if e.get("dica"):
             foco += f"\nDica do parser: {e['dica']}"
+    elif tipo == "erro_semantico":
+        sem = (analise or {}).get("semantico") or {}
+        diag = (sem.get("erros") or []) + (sem.get("avisos") or [])
+        if indice is None or not isinstance(indice, int) or not 0 <= indice < len(diag):
+            raise ErroIA("Diagnóstico semântico não encontrado na análise.", 400)
+        d = diag[indice]
+        foco = (f"Diagnóstico selecionado ({d['tipo']}, regra {d['regra']}: {d['titulo']}), linha {d['linha']}, "
+                f"coluna {d['coluna']}, escopo {d['escopo']}:\n{d['mensagem']}\n"
+                f"Regra da linguagem: {d['explicacao']}\nSugestão do sistema: {d['dica']}")
+    elif tipo == "simbolo":
+        sem = (analise or {}).get("semantico") or {}
+        tabela = sem.get("tabelaSimbolos") or []
+        if indice is None or not isinstance(indice, int) or not 0 <= indice < len(tabela):
+            raise ErroIA("Símbolo não encontrado na tabela.", 400)
+        foco = "Símbolo selecionado:\n" + simbolos_em_texto([tabela[indice]])
     elif tipo == "token":
         tokens = analise["tokens"] if analise else []
         if indice is None or not isinstance(indice, int) or not 0 <= indice < len(tokens):
