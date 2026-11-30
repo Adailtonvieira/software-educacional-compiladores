@@ -6,6 +6,28 @@ Comando (com os contêineres rodando):
 docker compose exec -e PYTHONPATH=/app backend pytest tests/ -v
 ```
 
+## Execução de 30/11/2026 (2) — modo desafio e montagem da árvore (ambiente de desenvolvimento)
+
+Os novos recursos de aprendizagem ativa foram testados no mesmo ambiente da execução anterior (backend e frontend
+locais, sem Docker).
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Gerador de desafios (novo) | `PYTHONPATH=backend pytest backend/tests/test_desafios.py` | 17 aprovados |
+| **Backend completo** | `PYTHONPATH=backend pytest backend/tests` | **286 aprovados, 0 falhas** |
+| **Interface (Playwright)** | `pytest tests_interface` | **38 aprovados** (10 novos) |
+
+Falhas encontradas e corrigidas durante o desenvolvimento:
+
+- A explicação da raiz classificava `(1 + 2) * 3` como caso de associatividade. A lógica foi refeita para
+  diferenciar precedência, parênteses e associatividade, e o teste `test_raiz_da_expressao_igual_a_ast` cobre os 5
+  casos.
+- A explicação repetia a posição do erro ("linha 3, coluna 10: Erro semântico na linha 3, coluna 10: ..."). O prefixo
+  repetido foi removido.
+
+As rotas `/api/analisar` e `/api/desafios` passaram a usar a mesma validação de entrada. Os testes de validação das
+Etapas 2 a 5 continuaram passando sem nenhuma alteração.
+
 ## Execução de 30/11/2026 — Etapa 5 prática: análise semântica (ambiente de desenvolvimento)
 
 Branch `etapa-5`. O backend Flask e o frontend foram servidos localmente, sem Docker e com o Ollama desligado. Ambiente:

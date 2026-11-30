@@ -148,6 +148,43 @@
   .tk.ocorrencia { outline: 2px dashed #7c3aed; }
   .tk.declaracao { outline: 3px solid #7c3aed; }
   .sim-erro td:first-child::before { content: "⚠ "; }
+  /* Modo desafio */
+  .modo-desafio { display: inline-flex; align-items: center; gap: 6px; font-weight: bold; margin: 0; cursor: pointer; }
+  .modo-desafio input { width: 20px; height: 20px; }
+  #secao-desafio { border: 2px solid #b45309; }
+  .placar { font-size: .9rem; padding: 4px 10px; border-radius: 12px; background: #fef3c7; color: #78350f; border: 1px solid #f59e0b; }
+  fieldset.pergunta { border: 1px solid var(--borda); border-radius: 6px; margin: 10px 0; padding: 8px 12px; }
+  fieldset.pergunta legend { font-weight: bold; padding: 0 4px; }
+  fieldset.pergunta label { font-weight: normal; display: block; padding: 5px 6px; margin: 2px 0; border-radius: 4px; cursor: pointer; }
+  fieldset.pergunta label:hover { background: var(--fundo); }
+  fieldset.pergunta label.certa { background: var(--ok-fundo); color: var(--ok-texto); font-weight: bold; }
+  fieldset.pergunta label.certa::after { content: "  ✔ resposta certa"; }
+  fieldset.pergunta label.errada { background: var(--erro-fundo); color: var(--erro-texto); text-decoration: line-through; }
+  fieldset.pergunta label.errada::after { content: "  ✘ sua resposta"; text-decoration: none; display: inline-block; margin-left: 4px; }
+  .retorno { margin: 6px 0 0; }
+  /* Montar a árvore */
+  .pecas { display: flex; flex-wrap: wrap; gap: 6px; min-height: 44px; padding: 6px; border: 1px dashed var(--borda); border-radius: 6px; margin: 8px 0; }
+  .peca { font-family: Consolas, monospace; font-size: 1rem; min-height: 40px; min-width: 44px; padding: 4px 10px; border-radius: 6px;
+    border: 2px solid; cursor: grab; }
+  .peca.op { background: #fff0e0; color: #8a3b00; border-color: #8a3b00; border-radius: 20px; }
+  .peca.folha { background: #e3f6ec; color: #0b5d3b; border-color: #0b5d3b; }
+  .peca[aria-pressed="true"] { outline: 3px solid #f0a500; outline-offset: 2px; }
+  ul.montagem, ul.montagem ul { list-style: none; margin: 0; padding-left: 26px; }
+  ul.montagem { padding-left: 0; }
+  ul.montagem ul { border-left: 2px dashed #b5b5c3; margin-left: 12px; }
+  ul.montagem li { margin: 6px 0; }
+  .lado { font-size: .8rem; color: var(--suave); margin-right: 6px; }
+  .vaga { background: none; color: var(--suave); border: 2px dashed var(--borda); min-height: 40px; padding: 4px 14px; }
+  .vaga:hover, .vaga.alvo { background: var(--destaque); color: var(--texto); }
+  .no-montado { display: inline-flex; align-items: center; gap: 4px; }
+  .no-montado .remover { background: none; color: var(--suave); border: none; min-height: 32px; padding: 0 6px; font-size: .8rem; text-decoration: underline; }
+  .no-montado.certo .peca { box-shadow: 0 0 0 3px #2e7d32; } .no-montado.certo::before { content: "✔ certo"; color: #2e7d32; font-weight: bold; font-size: .8rem; order: 2; }
+  .no-montado.errado .peca { box-shadow: 0 0 0 3px #c43b3c; } .no-montado.errado::before { content: "✘ errado"; color: #c43b3c; font-weight: bold; font-size: .8rem; order: 2; }
+  .no-montado .remover { order: 3; }
+  .vaga.faltando { border-color: #c43b3c; }
+  html[data-tema="escuro"] .placar { background: #3a2a0a; color: #fcd34d; }
+  html[data-tema="escuro"] .peca.op { background: #4a2a10; color: #fdba74; border-color: #fb923c; }
+  html[data-tema="escuro"] .peca.folha { background: #173a28; color: #86efac; border-color: #4ade80; }
   .oculto { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   footer { margin-top: 16px; color: var(--suave); font-size: .85rem; }
@@ -232,10 +269,28 @@
       <label for="exemplos" class="sr-only">Exemplos</label>
       <select id="exemplos" aria-label="Carregar exemplo"></select>
       <button type="button" id="btnAnalisar">Analisar código</button>
+      <label class="modo-desafio" title="Antes de mostrar o resultado, a ferramenta faz perguntas sobre o código e corrige na hora">
+        <input type="checkbox" id="modoDesafio"> 🎯 Modo desafio</label>
       <span class="contador" id="contador" aria-live="polite"></span>
     </div>
     <label for="codigo">Digite ou cole o código (Ctrl+Enter para analisar):</label>
     <textarea id="codigo" spellcheck="false" placeholder="x = 10&#10;if x > 5:&#10;    print(x)"></textarea>
+  </section>
+
+  <section class="cartao oculto" aria-labelledby="titulo-desafio" id="secao-desafio">
+    <h2 id="titulo-desafio">🎯 Desafio: preveja antes de ver o resultado</h2>
+    <div class="controles">
+      <span class="placar" id="placar" aria-live="polite">Placar: 0 de 0</span>
+      <button type="button" class="secundario" id="zerarPlacar">Zerar placar</button>
+    </div>
+    <p class="resumo-lexico">As perguntas são geradas a partir da análise real deste código. Responda antes de ver o
+    resultado: prever e depois conferir ajuda mais a aprender do que só olhar a resposta.</p>
+    <form id="form-desafio" novalidate></form>
+    <div class="controles">
+      <button type="button" id="btnResponder">Responder</button>
+      <button type="button" class="secundario" id="btnVerResultado">Pular e ver o resultado</button>
+    </div>
+    <div id="retorno-desafio" aria-live="polite"></div>
   </section>
 
   <section class="cartao" aria-labelledby="titulo-status" id="secao-status">
@@ -344,8 +399,47 @@
     <div id="tabela-simbolos"></div>
   </section>
 
+  <section class="cartao" aria-labelledby="titulo-montar" id="secao-montar">
+    <h2 id="titulo-montar">6. Monte a árvore (exercício)</h2>
+    <details class="explicacao">
+      <summary>Como funciona?</summary>
+      <p>Você monta a AST de uma expressão e a ferramenta compara com a árvore que o parser constrói. Arraste uma peça
+      (ou clique na peça e depois na vaga) para colocá-la. Um operador abre duas vagas: o operando da esquerda e o da
+      direita. Números e nomes são folhas. Os parênteses não viram peças: eles só mudam a forma da árvore.</p>
+      <p>A comparação usa a posição de cada peça no código. Assim, em <code>10 - 3 - 2</code>, colocar o primeiro
+      <code>-</code> na raiz conta como erro: a associatividade à esquerda faz o segundo <code>-</code> ficar na raiz.</p>
+    </details>
+    <div class="controles">
+      <label for="exprMontar" class="sr-only">Expressão para montar</label>
+      <select id="exprPronta" aria-label="Expressões prontas">
+        <option value="1 + 2 * 3">1 + 2 * 3</option>
+        <option value="(1 + 2) * 3">(1 + 2) * 3</option>
+        <option value="10 - 3 - 2">10 - 3 - 2</option>
+        <option value="a * b + c / d">a * b + c / d</option>
+        <option value="x + 1 >= 2 * y">x + 1 &gt;= 2 * y</option>
+        <option value="(a - b) * (c + d) / 2">(a - b) * (c + d) / 2</option>
+      </select>
+      <input type="text" id="exprMontar" value="1 + 2 * 3" spellcheck="false" aria-label="Expressão para montar"
+        style="font-family:Consolas,monospace;font-size:1rem;padding:8px;border:1px solid var(--borda);border-radius:6px;min-width:12em;background:var(--cartao);color:var(--texto)">
+      <button type="button" class="secundario" id="exprDoCodigo">Usar expressão do meu código</button>
+      <button type="button" id="btnMontar">Começar</button>
+    </div>
+    <div id="montar-area" class="oculto">
+      <p class="resumo-lexico" id="montar-instrucao"></p>
+      <div class="pecas" id="pecas" aria-label="Peças disponíveis"></div>
+      <ul class="montagem" id="montagem" aria-label="Árvore em montagem"></ul>
+      <div class="controles">
+        <button type="button" id="btnVerificar">Verificar</button>
+        <button type="button" class="secundario" id="btnDica">Dica</button>
+        <button type="button" class="secundario" id="btnResposta">Mostrar resposta</button>
+        <button type="button" class="secundario" id="btnRecomecar">Recomeçar</button>
+      </div>
+    </div>
+    <div id="montar-retorno" aria-live="polite"></div>
+  </section>
+
   <section class="cartao" aria-labelledby="titulo-ia" id="secao-ia">
-    <h2 id="titulo-ia">6. Professor virtual (IA — opcional)</h2>
+    <h2 id="titulo-ia">7. Professor virtual (IA — opcional)</h2>
     <div class="controles">
       <span class="ia-status" id="ia-status" aria-live="polite">Assistente de IA: verificando…</span>
     </div>
@@ -479,15 +573,22 @@
     const codigo = codigoEl.value;
     if (!codigo.trim()) { mostrarAviso("Digite um código ou escolha um exemplo antes de analisar."); return; }
     if (codigo.length > MAX_CARACTERES) { mostrarAviso(`O código tem ${codigo.length} caracteres; o limite é ${MAX_CARACTERES}.`); return; }
+    const desafio = $("modoDesafio").checked;
     let resposta;
     try {
-      const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo }) });
+      const url = desafio ? API.replace("/api/analisar", "/api/desafios") : API;
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo }) });
       resposta = await r.json();
       if (!r.ok) { mostrarAviso(resposta.erro || "Requisição inválida."); return; }
     } catch (e) {
       mostrarAviso("Não foi possível falar com o servidor (backend na porta 5000). Verifique se os contêineres estão rodando.");
       return;
     }
+    if (desafio) iniciarDesafio(resposta.desafios, resposta.analise, codigo);
+    else { $("secao-desafio").classList.add("oculto"); mostrarResultado(resposta, codigo); }
+  }
+
+  function mostrarResultado(resposta, codigo) {
     ultimaResposta = resposta;
     ultimoCodigo = codigo;
     renderizarEtapas(resposta.etapas || {});
@@ -496,6 +597,77 @@
     renderizarCodigoClassificado(codigo, resposta.tokens || [], (resposta.erros || []).filter(e => e.tipo === "ERRO_LEXICO"));
     renderizarAST(resposta.ast, resposta.etapas || {});
     renderizarSimbolos(resposta.semantico, resposta.etapas || {});
+  }
+
+  // ---------- modo desafio: perguntas antes do resultado ----------
+  let desafioAtual = null;
+  function lerPlacar() { try { return JSON.parse(localStorage.getItem("placar") || "") || { a: 0, t: 0 }; } catch (e) { return placarMem; } }
+  let placarMem = { a: 0, t: 0 };
+  function salvarPlacar(p) { placarMem = p; try { localStorage.setItem("placar", JSON.stringify(p)); } catch (e) { /* sem armazenamento */ } }
+  function mostrarPlacar() { const p = lerPlacar(); $("placar").textContent = `Placar: ${p.a} de ${p.t} acerto(s)`; }
+
+  function limparResultado(msg) {
+    $("etapas").replaceChildren(...["Léxica", "Sintática", "Semântica"].map(n => el("li", { class: "etapa" }, `${n}: aguardando`)));
+    $("mensagens").replaceChildren(el("div", { class: "caixa aviso" }, msg));
+    ultimaResposta = null;
+    document.querySelector("#tabela-tokens tbody").replaceChildren(el("tr", {}, el("td", { colspan: "6" }, msg)));
+    $("codigo-classificado").replaceChildren(); $("legenda").replaceChildren();
+    $("resumo-lexico").textContent = msg;
+    sairPassoAPasso(); ordemPassos = [];
+    $("ast-hierarquica").replaceChildren(el("p", {}, msg)); $("ast-grafica").replaceChildren(el("p", {}, msg));
+    $("no-detalhe").classList.add("oculto");
+    $("tabela-simbolos").replaceChildren(); $("resumo-simbolos").textContent = msg;
+  }
+
+  function iniciarDesafio(perguntas, analise, codigo) {
+    desafioAtual = { perguntas, analise, codigo, respondido: false };
+    limparResultado("Responda ao desafio acima para ver o resultado.");
+    const form = $("form-desafio");
+    form.replaceChildren(...perguntas.map((p, i) => el("fieldset", { class: "pergunta", "data-id": p.id },
+      el("legend", {}, `${i + 1}. ${p.enunciado}`),
+      ...p.opcoes.map((o, k) => el("label", {}, el("input", { type: "radio", name: p.id, value: String(k) }), " ", o)))));
+    $("retorno-desafio").replaceChildren();
+    $("btnResponder").disabled = false;
+    $("btnVerResultado").textContent = "Pular e ver o resultado";
+    $("secao-desafio").classList.remove("oculto");
+    mostrarPlacar();
+    $("secao-desafio").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function responderDesafio() {
+    if (!desafioAtual || desafioAtual.respondido) return;
+    const { perguntas } = desafioAtual;
+    const escolhas = perguntas.map(p => { const r = document.querySelector(`#form-desafio input[name="${p.id}"]:checked`); return r ? Number(r.value) : null; });
+    if (escolhas.some(e => e === null)) {
+      $("retorno-desafio").replaceChildren(el("div", { class: "caixa aviso", role: "alert" }, "Responda a todas as perguntas (ou use “Pular e ver o resultado”)."));
+      return;
+    }
+    desafioAtual.respondido = true;
+    let acertos = 0;
+    perguntas.forEach((p, i) => {
+      const fs = document.querySelector(`#form-desafio fieldset[data-id="${p.id}"]`);
+      const labels = fs.querySelectorAll("label");
+      fs.querySelectorAll("input").forEach(x => { x.disabled = true; });
+      labels[p.resposta].classList.add("certa");
+      const certo = escolhas[i] === p.resposta;
+      if (certo) acertos++; else labels[escolhas[i]].classList.add("errada");
+      const foco = p.foco ? el("button", { type: "button", class: "ligacao", onclick: () => selecionarNoCodigo(p.foco.linha, p.foco.coluna, 1) },
+        `ver linha ${p.foco.linha}, coluna ${p.foco.coluna} no código`) : null;
+      fs.append(el("p", { class: "retorno caixa " + (certo ? "ok" : "erro") },
+        el("strong", {}, certo ? "✔ Correto! " : `✘ Não foi dessa vez. Resposta certa: ${p.opcoes[p.resposta]}. `), p.explicacao,
+        foco ? " (" : null, foco, foco ? ")" : null));
+    });
+    const pl = lerPlacar(); salvarPlacar({ a: pl.a + acertos, t: pl.t + perguntas.length }); mostrarPlacar();
+    $("retorno-desafio").replaceChildren(el("div", { class: "caixa " + (acertos === perguntas.length ? "ok" : "aviso"), role: "status" },
+      `Você acertou ${acertos} de ${perguntas.length}. Agora compare com o resultado completo do compilador.`));
+    $("btnResponder").disabled = true;
+    $("btnVerResultado").textContent = "Ver o resultado completo";
+  }
+
+  function verResultadoDesafio() {
+    if (!desafioAtual) return;
+    mostrarResultado(desafioAtual.analise, desafioAtual.codigo);
+    $("secao-status").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function mostrarAviso(texto) {
@@ -1186,6 +1358,188 @@
     });
   }
 
+  // ---------- monte a árvore (nível "construir" de Naps et al., 2003) ----------
+  const TIPOS_MONTAVEIS = new Set(["OperacaoBinaria", "OperacaoRelacional", "Identificador", "LiteralInteiro",
+    "LiteralReal", "LiteralTexto", "LiteralLogico"]);
+  let montar = null;             // { pecas, raiz (vaga), esperado (nó da AST), explicacao, selecionada }
+
+  const novaVaga = () => ({ peca: null, filhos: [], estado: null });
+  const chave = (p) => `${p.linha}:${p.coluna}`;
+
+  function pecasUsadas(vaga, usadas = new Set()) {
+    if (vaga.peca) usadas.add(vaga.peca.id);
+    vaga.filhos.forEach(f => pecasUsadas(f, usadas));
+    return usadas;
+  }
+
+  function limparEstados(vaga) { vaga.estado = null; vaga.filhos.forEach(limparEstados); }
+
+  async function iniciarMontagem(expressao) {
+    expressao = (expressao || "").trim();
+    const retorno = $("montar-retorno");
+    if (!expressao) { retorno.replaceChildren(el("div", { class: "caixa aviso" }, "Digite uma expressão, por exemplo 1 + 2 * 3.")); return; }
+    if (expressao.includes("\n")) { retorno.replaceChildren(el("div", { class: "caixa aviso" }, "Use uma expressão de uma linha só.")); return; }
+    const codigo = `resultado = ${expressao}`;
+    let d;
+    try {
+      const r = await fetch(API.replace("/api/analisar", "/api/desafios"), { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo }) });
+      d = await r.json();
+      if (!r.ok) { retorno.replaceChildren(el("div", { class: "caixa aviso" }, d.erro || "Expressão inválida.")); return; }
+    } catch (e) {
+      retorno.replaceChildren(el("div", { class: "caixa aviso" }, "Não foi possível falar com o servidor (porta 5000).")); return;
+    }
+    const a = d.analise;
+    if (!a.sintatico.sucesso || !a.ast || a.ast.filhos.length !== 1 || a.ast.filhos[0].tipo !== "Atribuicao") {
+      const e = (a.erros || [])[0];
+      retorno.replaceChildren(el("div", { class: "caixa aviso" }, "A expressão não é válida para o parser" +
+        (e ? `: ${e.mensagem}` : ".") + " Corrija e tente de novo."));
+      $("montar-area").classList.add("oculto"); montar = null; return;
+    }
+    const esperado = a.ast.filhos[0].filhos[1];
+    const nos = posOrdem(esperado);
+    const naoSuportado = nos.find(n => !TIPOS_MONTAVEIS.has(n.tipo));
+    if (naoSuportado) {
+      retorno.replaceChildren(el("div", { class: "caixa aviso" }, `Este exercício ainda não aceita ${naoSuportado.tipo === "Chamada" ?
+        "chamadas de função" : naoSuportado.tipo === "OperacaoUnaria" ? "sinal unário (como -x)" : naoSuportado.tipo}. ` +
+        "Use números, nomes, operadores (+ - * / e comparações) e parênteses."));
+      $("montar-area").classList.add("oculto"); montar = null; return;
+    }
+    if (nos.length < 3) {
+      retorno.replaceChildren(el("div", { class: "caixa aviso" }, "Use uma expressão com pelo menos um operador, por exemplo a + b."));
+      $("montar-area").classList.add("oculto"); montar = null; return;
+    }
+    // peças: os tokens do lado direito, menos os parênteses (que não viram nós)
+    const deslocamento = "resultado = ".length;
+    const pecas = a.tokens.filter(t => t.coluna > deslocamento && t.tipo !== "DELIMITADOR").map((t, i) => ({
+      id: "p" + i, lexema: t.lexema, linha: t.linha, coluna: t.coluna, operador: t.tipo === "OPERADOR",
+      colunaExpr: t.coluna - deslocamento }));
+    const raizQ = (d.desafios || []).find(q => q.tipo === "raiz");
+    montar = { pecas, raiz: novaVaga(), esperado, explicacao: raizQ ? raizQ.explicacao : null, selecionada: null, expressao };
+    $("montar-instrucao").textContent = `Monte a árvore de: ${expressao}  —  ${pecas.length} peças. ` +
+      "Comece pela raiz: qual operação é feita por último?";
+    retorno.replaceChildren();
+    $("montar-area").classList.remove("oculto");
+    desenharMontagem();
+  }
+
+  function rotuloPeca(p) { return `${p.lexema} (coluna ${p.colunaExpr})`; }
+
+  function chipPeca(p, naArvore) {
+    const b = el("button", { type: "button", class: "peca " + (p.operador ? "op" : "folha"), draggable: "true",
+      "data-peca": p.id, "aria-pressed": String(montar.selecionada === p.id),
+      "aria-label": `${p.operador ? "operador" : "operando"} ${rotuloPeca(p)}`, title: `coluna ${p.colunaExpr} da expressão` }, p.lexema);
+    b.addEventListener("dragstart", (ev) => { ev.dataTransfer.setData("text/plain", p.id); });
+    if (!naArvore) b.addEventListener("click", () => { montar.selecionada = montar.selecionada === p.id ? null : p.id; desenharMontagem(); });
+    return b;
+  }
+
+  function colocar(vaga, idPeca) {
+    const p = montar.pecas.find(x => x.id === idPeca);
+    if (!p || pecasUsadas(montar.raiz).has(p.id)) return;
+    vaga.peca = p;
+    vaga.filhos = p.operador ? [novaVaga(), novaVaga()] : [];
+    montar.selecionada = null;
+    limparEstados(montar.raiz);
+    desenharMontagem();
+  }
+
+  function elementoVaga(vaga, lado) {
+    const li = el("li", {}, lado ? el("span", { class: "lado" }, lado) : null);
+    if (!vaga.peca) {
+      const b = el("button", { type: "button", class: "vaga" + (vaga.estado === "vazio" ? " faltando" : ""),
+        "aria-label": `vaga vazia${lado ? " (" + lado + ")" : " (raiz)"}` }, lado ? "＋ vaga" : "＋ raiz");
+      b.addEventListener("click", () => { if (montar.selecionada) colocar(vaga, montar.selecionada); });
+      b.addEventListener("dragover", (ev) => { ev.preventDefault(); b.classList.add("alvo"); });
+      b.addEventListener("dragleave", () => b.classList.remove("alvo"));
+      b.addEventListener("drop", (ev) => { ev.preventDefault(); colocar(vaga, ev.dataTransfer.getData("text/plain")); });
+      li.append(b);
+      return li;
+    }
+    const rem = el("button", { type: "button", class: "remover", title: "Tirar esta peça (e as de baixo)",
+      "aria-label": `tirar ${vaga.peca.lexema} e o que está abaixo` }, "↩ tirar");
+    rem.addEventListener("click", () => { vaga.peca = null; vaga.filhos = []; limparEstados(montar.raiz); desenharMontagem(); });
+    li.append(el("span", { class: "no-montado" + (vaga.estado ? " " + vaga.estado : ""), "data-pos": chave(vaga.peca) },
+      chipPeca(vaga.peca, true), rem));
+    if (vaga.filhos.length) li.append(el("ul", {}, elementoVaga(vaga.filhos[0], "esquerda:"), elementoVaga(vaga.filhos[1], "direita:")));
+    return li;
+  }
+
+  function desenharMontagem() {
+    const usadas = pecasUsadas(montar.raiz);
+    const livres = montar.pecas.filter(p => !usadas.has(p.id));
+    $("pecas").replaceChildren(...(livres.length ? livres.map(p => chipPeca(p, false))
+      : [el("span", { class: "contador" }, "Todas as peças foram usadas. Clique em Verificar.")]));
+    $("montagem").replaceChildren(elementoVaga(montar.raiz, null));
+  }
+
+  // compara a árvore montada com a AST pela POSIÇÃO de cada peça (distingue os dois '-' de 10 - 3 - 2)
+  function comparar(vaga, no, contagem) {
+    contagem.total++;
+    if (!vaga.peca) { vaga.estado = "vazio"; no.filhos.forEach(f => comparar(novaVaga(), f, contagem)); return; }
+    const certo = vaga.peca.linha === no.linha && vaga.peca.coluna === no.coluna;
+    vaga.estado = certo ? "certo" : "errado";
+    if (certo) contagem.certos++;
+    no.filhos.forEach((f, i) => comparar(vaga.filhos[i] || novaVaga(), f, contagem));
+    // um operador colocado onde deveria haver uma folha: o que estiver abaixo dele também está errado
+    const marcarErrado = (v) => { if (v.peca) v.estado = "errado"; v.filhos.forEach(marcarErrado); };
+    vaga.filhos.slice(no.filhos.length).forEach(marcarErrado);
+  }
+
+  function verificarMontagem() {
+    if (!montar) return;
+    const c = { total: 0, certos: 0 };
+    comparar(montar.raiz, montar.esperado, c);
+    desenharMontagem();
+    const raizCerta = montar.raiz.estado === "certo";
+    const partes = [el("strong", {}, c.certos === c.total ? "✔ Árvore correta! " : `${c.certos} de ${c.total} nós no lugar certo. `)];
+    if (c.certos === c.total) partes.push("Ela é igual à AST que o parser constrói para esta expressão.");
+    else if (!raizCerta && montar.explicacao) partes.push(el("br"), "A raiz ainda não está certa. Pense na operação feita por último.");
+    else if (!raizCerta) partes.push("A raiz ainda não está certa.");
+    else partes.push("A raiz está certa; confira as subárvores marcadas com ✘ ou as vagas vazias.");
+    $("montar-retorno").replaceChildren(el("div", { class: "caixa " + (c.certos === c.total ? "ok" : "aviso"), role: "status" }, ...partes));
+  }
+
+  function dicaMontagem() {
+    if (!montar) return;
+    const r = montar.esperado;
+    const p = montar.pecas.find(x => x.linha === r.linha && x.coluna === r.coluna);
+    $("montar-retorno").replaceChildren(el("div", { class: "caixa aviso" }, el("strong", {}, "Dica: "),
+      `a raiz é ${rotuloPeca(p)}. `, montar.explicacao || ""));
+  }
+
+  function respostaMontagem() {
+    if (!montar) return;
+    const construir = (no) => {
+      const p = montar.pecas.find(x => x.linha === no.linha && x.coluna === no.coluna);
+      return { peca: p, filhos: no.filhos.map(construir), estado: null };
+    };
+    montar.raiz = construir(montar.esperado);
+    montar.selecionada = null;
+    desenharMontagem();
+    $("montar-retorno").replaceChildren(el("div", { class: "caixa aviso" }, el("strong", {}, "Resposta: "),
+      "esta é a árvore do parser. ", montar.explicacao || "", " Use “Recomeçar” para tentar sozinho."));
+  }
+
+  function expressaoDoCodigo() {
+    if (!ultimaResposta || !ultimaResposta.ast) {
+      $("montar-retorno").replaceChildren(el("div", { class: "caixa aviso" }, "Analise um código válido primeiro (seção 1).")); return;
+    }
+    const atrib = posOrdem(ultimaResposta.ast).find(n => n.tipo === "Atribuicao" &&
+      posOrdem(n.filhos[1]).some(x => x.tipo === "OperacaoBinaria" || x.tipo === "OperacaoRelacional"));
+    if (!atrib) {
+      $("montar-retorno").replaceChildren(el("div", { class: "caixa aviso" }, "O código não tem atribuição com operador (ex.: x = a + b).")); return;
+    }
+    const rhs = atrib.filhos[1];
+    const linhas = ultimoCodigo.split("\n");
+    let texto = linhas[rhs.inicio.linha - 1].slice(rhs.inicio.coluna - 1, rhs.fim.coluna);
+    // inclui um parêntese de abertura que fique antes do início do nó (ex.: (a + b) * c)
+    const resto = linhas[atrib.linha - 1].slice(linhas[atrib.linha - 1].indexOf("=") + 1).trim();
+    if (resto.length > texto.length) texto = resto;
+    $("exprMontar").value = texto;
+    iniciarMontagem(texto);
+  }
+
   // ---------- controles ----------
   function alternarVisao(grafica) {
     $("ast-grafica").classList.toggle("oculto", !grafica);
@@ -1217,6 +1571,17 @@
     if (ev.key === "Escape") codigoEl.dataset.sairComTab = "1";
   });
   $("btnAnalisar").addEventListener("click", analisar);
+  $("btnResponder").addEventListener("click", responderDesafio);
+  $("btnVerResultado").addEventListener("click", verResultadoDesafio);
+  $("zerarPlacar").addEventListener("click", () => { salvarPlacar({ a: 0, t: 0 }); mostrarPlacar(); });
+  $("exprPronta").addEventListener("change", () => { $("exprMontar").value = $("exprPronta").value; iniciarMontagem($("exprMontar").value); });
+  $("btnMontar").addEventListener("click", () => iniciarMontagem($("exprMontar").value));
+  $("exprMontar").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); iniciarMontagem($("exprMontar").value); } });
+  $("exprDoCodigo").addEventListener("click", expressaoDoCodigo);
+  $("btnVerificar").addEventListener("click", verificarMontagem);
+  $("btnDica").addEventListener("click", dicaMontagem);
+  $("btnResposta").addEventListener("click", respostaMontagem);
+  $("btnRecomecar").addEventListener("click", () => { if (montar) { montar.raiz = novaVaga(); montar.selecionada = null; $("montar-retorno").replaceChildren(); desenharMontagem(); } });
   $("verHierarquica").addEventListener("click", () => alternarVisao(false));
   $("verGrafica").addEventListener("click", () => alternarVisao(true));
   $("expandir").addEventListener("click", () => document.querySelectorAll("#ast-hierarquica details").forEach(d => d.open = true));

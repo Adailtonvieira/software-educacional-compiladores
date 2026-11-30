@@ -31,6 +31,7 @@ de correção.
 11. [Documentação complementar](#11-documentação-complementar)
 12. [Assistente de IA com Ollama (diferencial opcional)](#12-assistente-de-ia-com-ollama-diferencial-opcional)
 13. [Análise semântica e tabela de símbolos (Etapa 5)](#13-análise-semântica-e-tabela-de-símbolos-etapa-5)
+14. [Aprendizagem ativa: modo desafio e montagem da árvore](#14-aprendizagem-ativa-modo-desafio-e-montagem-da-árvore)
 
 ---
 
@@ -60,6 +61,7 @@ software-educacional-compiladores/
 │   ├── requirements.txt
 │   ├── app.py                   # rotas da API: validação, orquestração e logs
 │   ├── ia.py                    # assistente opcional (Ollama + Llama 3.2)
+│   ├── desafios.py              # perguntas do modo desafio, geradas da análise real
 │   ├── analisador/
 │   │   ├── __init__.py
 │   │   ├── lexico.py            # scanner + tokens estruturais de indentação
@@ -71,6 +73,7 @@ software-educacional-compiladores/
 │       ├── test_semantico.py    # testes do analisador semântico (cada regra, + e −)
 │       ├── test_api_etapa4.py   # testes do endpoint e da validação de entrada
 │       ├── test_api_etapa5.py   # testes do bloco "semantico" do endpoint
+│       ├── test_desafios.py     # testes do gerador de perguntas do modo desafio
 │       └── test_ia.py           # testes da integração com o Ollama (simulado)
 ├── avaliacao/                   # formulário, análise das respostas e testes funcionais (Etapa 5)
 ├── tests_interface/
@@ -82,6 +85,7 @@ software-educacional-compiladores/
 └── docs/
     ├── gramatica.md             # gramática, estratégia do parser e estrutura da AST
     ├── semantica.md             # escopo semântico, regras, tabela de símbolos, contrato
+    ├── modos-ativos.md          # modo desafio e montagem da árvore
     ├── protocolo-avaliacao.md   # protocolo da avaliação por pares
     ├── casos-de-teste.md        # casos de teste planejados (válidos, inválidos, borda)
     ├── registro_testes.md       # registro das execuções dos testes
@@ -146,6 +150,7 @@ docker compose exec -e PYTHONPATH=/app backend pytest tests/ -v
 | `tests/test_semantico.py` | Cada regra semântica com caso positivo e negativo, escopos e sombreamento, tipos, ausência de cascata, atributos e posições da tabela de símbolos |
 | `tests/test_api_etapa5.py` | Bloco `semantico` da resposta, tabela parcial, semântica não executada com erro léxico/sintático, campos das Etapas 3 e 4 preservados |
 | `tests/test_ia.py` | Integração com o Ollama (simulado), inclusive explicação de erro semântico e de símbolo |
+| `tests/test_desafios.py` | Perguntas do modo desafio: respostas iguais às do compilador (fase, raiz, linha, regra, escopo, tipo, tokens), determinismo e rota |
 | `tests_interface/test_interface.py` | Interface no navegador: árvore exibida, erros léxico × sintático × semântico, tabela de símbolos por escopo, destaque de nó, símbolo e erro, expandir/recolher, filtro, exportação, passo a passo (sem rolar a página), arrastar a árvore, tema escuro, consistência entre tabelas e árvore, todos os exemplos, tela de celular |
 
 **Testes da interface** (rodam fora do Docker, com a aplicação no ar):
@@ -307,6 +312,9 @@ linguagem), `dica` (sugestão de correção), `escopo` e `no` (nó da AST de ori
 `inicializado`, `usado`, `usos`, `atribuicoes`, `sombreia`, `no` e, para funções, `parametros`, `aridade` e
 `tipo_retorno`.
 
+**Modo desafio:** `POST /api/desafios` (mesmo corpo e mesmas validações de `/api/analisar`) devolve
+`{"desafios": [{id, tipo, enunciado, opcoes, resposta, explicacao, foco}], "analise": <objeto de análise>}`.
+
 **Regras semânticas:** `GET /api/semantica/regras` devolve o catálogo de regras e as funções embutidas aceitas.
 
 **Gramática:** `GET /api/gramatica` devolve `simbolo_inicial`, `producoes`, `nao_terminais`, `terminais` (com a
@@ -439,7 +447,12 @@ acima mostram só parte dos campos.
 5. **Tabela de símbolos:** uma tabela por escopo (global e cada função) com nome, categoria, tipo inferido, linha,
    coluna, inicializado, usado e observações (parâmetros, tipo de retorno, sombreamento). Clicar em um símbolo destaca a
    declaração e os usos no código classificado e o nó na AST.
-6. **Professor virtual (IA, opcional):** explica nós, tokens, erros (inclusive semânticos) e símbolos.
+6. **Monte a árvore:** o estudante monta a AST de uma expressão arrastando peças (ou clicando) e a ferramenta compara
+   com a árvore do parser.
+7. **Professor virtual (IA, opcional):** explica nós, tokens, erros (inclusive semânticos) e símbolos.
+
+**Modo desafio:** com a caixa 🎯 marcada, a ferramenta faz perguntas sobre o código antes de mostrar o resultado e
+corrige na hora.
 
 **Tema escuro:** botão 🌙 no topo. A escolha fica salva no navegador; sem escolha salva, segue a preferência do sistema.
 
@@ -681,3 +694,26 @@ Documentação completa em [`docs/semantica.md`](docs/semantica.md). Resumo:
   sem o código do estudante.
 - **Relação com a Etapa 6:** a AST anotada com tipos e símbolos e o modo guiado da análise semântica partem dos campos
   `no`, `usos` e `atribuicoes`, que já existem na resposta.
+
+---
+
+## 14. Aprendizagem ativa: modo desafio e montagem da árvore
+
+Detalhes em [`docs/modos-ativos.md`](docs/modos-ativos.md). Os dois recursos levam o estudante a agir sobre a
+análise, e não só a olhar, seguindo a taxonomia de engajamento de Naps et al. (2003).
+
+- **🎯 Modo desafio** (nível *responder*): antes de mostrar o resultado, a ferramenta faz até 3 perguntas geradas a
+  partir da análise real do código:
+  - de que tipo é o primeiro erro e em que linha está;
+  - qual regra semântica foi violada;
+  - qual operador fica na raiz da expressão;
+  - em que escopo fica um símbolo, qual tipo é inferido, quantos tokens há em uma linha.
+
+  Cada resposta é corrigida na hora e explicada, e o placar fica salvo no navegador.
+- **Monte a árvore** (nível *construir*): o estudante monta a AST de uma expressão arrastando as peças (os tokens). A
+  ferramenta compara a montagem com a árvore do parser pela posição de cada peça. Por isso, em `10 - 3 - 2`, ela
+  distingue os dois `-` e cobra a associatividade à esquerda. Há botões de dica e de resposta.
+
+Nenhum dos trabalhos analisados nas Etapas 1 a 4 descreve exercícios de previsão corrigidos automaticamente nem a
+montagem da árvore pelo estudante. Nos que mostram a construção da árvore (VAST, Graciano Junior et al., visAST),
+quem a constrói é a ferramenta.

@@ -125,6 +125,18 @@ Etapa 5:
 - arrastar a árvore gráfica (o arrasto não seleciona nó, e o clique simples continua selecionando);
 - passo a passo sem rolar a página.
 
+Modo desafio e montagem da árvore ([`modos-ativos.md`](modos-ativos.md)):
+- resultado escondido até responder;
+- correção, explicação e placar;
+- resposta errada marcada;
+- fluxo normal sem o modo;
+- árvore de `1 + 2 * 3` montada corretamente com cliques;
+- raiz errada e dica;
+- os dois `-` de `10 - 3 - 2` distinguidos pela posição;
+- arrastar peça e mostrar resposta (parênteses não viram peças);
+- expressão não suportada ou inválida;
+- expressão tirada do código analisado.
+
 ### Testes manuais (fluxo completo)
 
 Fluxo: inserir código → solicitar análise → visualizar tokens → visualizar AST ou erros.

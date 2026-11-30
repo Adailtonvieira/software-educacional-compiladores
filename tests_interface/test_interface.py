@@ -371,3 +371,146 @@ def test_passo_a_passo_nao_rola_a_pagina(pagina):
         assert abs(pagina.evaluate("() => window.scrollY") - inicial) < 2
     assert pagina.evaluate("() => document.activeElement.id") == "passoProximo"
     assert pagina.locator("#codigo-classificado .tk.destacado").count() >= 1
+
+
+# ---------------------------------------------------------------- modo desafio e montar a árvore
+
+def _desafio(pg, codigo):
+    pg.check("#modoDesafio")
+    pg.fill("#codigo", codigo)
+    pg.click("#btnAnalisar")
+    pg.wait_for_selector("#secao-desafio:not(.oculto) fieldset.pergunta")
+
+
+def _responder(pg, certas=True):
+    """Marca em cada pergunta a opção certa (ou uma errada), lendo a resposta pela API, não pela página."""
+    import urllib.request
+    codigo = pg.input_value("#codigo")
+    req = urllib.request.Request("http://localhost:5000/api/desafios", data=json.dumps({"codigo": codigo}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    ds = json.load(urllib.request.urlopen(req))["desafios"]
+    for p in ds:
+        k = p["resposta"] if certas else (p["resposta"] + 1) % len(p["opcoes"])
+        pg.check(f"#form-desafio input[name='{p['id']}'][value='{k}']")
+    return ds
+
+
+def test_modo_desafio_esconde_o_resultado_ate_responder(pagina):
+    pagina.evaluate("() => localStorage.removeItem('placar')")
+    _desafio(pagina, "x = 1 + 2 * 3")
+    assert "aguardando" in pagina.inner_text("#etapas")
+    assert "Responda ao desafio" in pagina.inner_text("#mensagens")
+    assert pagina.locator("#ast-hierarquica .no").count() == 0
+    perguntas = pagina.locator("#form-desafio fieldset.pergunta")
+    assert perguntas.count() == 3
+    assert "tem erro" in perguntas.nth(0).inner_text()
+
+
+def test_modo_desafio_corrige_explica_e_soma_placar(pagina):
+    pagina.evaluate("() => localStorage.removeItem('placar')")
+    _desafio(pagina, "x = 1 + 2 * 3")
+    pagina.click("#btnResponder")                                   # sem responder: pede para responder
+    assert "Responda a todas" in pagina.inner_text("#retorno-desafio")
+    ds = _responder(pagina, certas=True)
+    pagina.click("#btnResponder")
+    assert pagina.locator("#form-desafio .retorno.ok").count() == len(ds)
+    assert f"Você acertou {len(ds)} de {len(ds)}" in pagina.inner_text("#retorno-desafio")
+    assert "precedência" in pagina.inner_text("#form-desafio")       # explicação da raiz
+    assert pagina.inner_text("#placar") == f"Placar: {len(ds)} de {len(ds)} acerto(s)"
+    pagina.click("#btnVerResultado")
+    assert "Semântica: concluída" in pagina.inner_text("#etapas")
+    assert pagina.locator("#ast-hierarquica .no").count() > 0
+
+
+def test_modo_desafio_marca_resposta_errada(pagina):
+    _desafio(pagina, "nome = 'Ana'\nidade = 20\nmsg = nome + idade")
+    ds = _responder(pagina, certas=False)
+    pagina.click("#btnResponder")
+    assert pagina.locator("#form-desafio label.errada").count() == len(ds)
+    assert pagina.locator("#form-desafio label.certa").count() == len(ds)
+    assert "Erro semântico" in pagina.inner_text("#form-desafio label.certa >> nth=0")
+
+
+def test_sem_modo_desafio_o_fluxo_normal_continua(pagina):
+    analisar(pagina, "x = 1")
+    assert pagina.locator("#secao-desafio.oculto").count() == 1
+
+
+def _peca(pg, lexema, coluna):
+    return f"#pecas .peca[title='coluna {coluna} da expressão']:has-text('{lexema}')"
+
+
+def _montar(pg, expr):
+    pg.fill("#exprMontar", expr)
+    pg.click("#btnMontar")
+    pg.wait_for_selector("#montar-area:not(.oculto) #pecas .peca")
+
+
+def _colocar(pg, lexema, coluna, vaga_indice=0):
+    pg.click(_peca(pg, lexema, coluna))
+    pg.click(f"#montagem .vaga >> nth={vaga_indice}")
+
+
+def test_montar_arvore_correta_com_cliques(pagina):
+    _montar(pagina, "1 + 2 * 3")
+    assert pagina.locator("#pecas .peca").count() == 5
+    _colocar(pagina, "+", 3)          # raiz
+    _colocar(pagina, "1", 1)          # esquerda do +
+    _colocar(pagina, "*", 7)          # direita do +
+    _colocar(pagina, "2", 5)
+    _colocar(pagina, "3", 9)
+    assert "Todas as peças foram usadas" in pagina.inner_text("#pecas")
+    pagina.click("#btnVerificar")
+    assert "Árvore correta" in pagina.inner_text("#montar-retorno")
+    assert pagina.locator("#montagem .no-montado.certo").count() == 5
+
+
+def test_montar_arvore_com_raiz_errada(pagina):
+    _montar(pagina, "1 + 2 * 3")
+    _colocar(pagina, "*", 7)
+    pagina.click("#btnVerificar")
+    texto = pagina.inner_text("#montar-retorno")
+    assert "A raiz ainda não está certa" in texto
+    assert pagina.locator("#montagem .no-montado.errado").count() == 1
+    pagina.click("#btnDica")
+    assert "a raiz é + (coluna 3)" in pagina.inner_text("#montar-retorno")
+
+
+def test_montar_associatividade_distingue_os_dois_menos(pagina):
+    _montar(pagina, "10 - 3 - 2")
+    _colocar(pagina, "-", 4)          # primeiro '-' na raiz: errado
+    pagina.click("#btnVerificar")
+    assert pagina.locator("#montagem > li > .no-montado.errado").count() == 1
+    pagina.click("#btnRecomecar")
+    _colocar(pagina, "-", 8)          # segundo '-' na raiz: certo
+    pagina.click("#btnVerificar")
+    assert pagina.locator("#montagem > li > .no-montado.certo").count() == 1
+
+
+def test_montar_mostrar_resposta_e_arrastar(pagina):
+    _montar(pagina, "(1 + 2) * 3")
+    assert pagina.locator("#pecas .peca").count() == 5          # parênteses não viram peças
+    pagina.drag_and_drop(_peca(pagina, "*", 9), "#montagem .vaga >> nth=0")
+    assert pagina.locator("#montagem .no-montado").count() == 1
+    pagina.click("#btnResposta")
+    pagina.click("#btnVerificar")
+    assert "Árvore correta" in pagina.inner_text("#montar-retorno")
+
+
+def test_montar_expressao_nao_suportada_ou_invalida(pagina):
+    pagina.fill("#exprMontar", "f(1) + 2")
+    pagina.click("#btnMontar")
+    pagina.wait_for_timeout(300)
+    assert "chamadas de função" in pagina.inner_text("#montar-retorno")
+    pagina.fill("#exprMontar", "1 + * 2")
+    pagina.click("#btnMontar")
+    pagina.wait_for_timeout(300)
+    assert "não é válida" in pagina.inner_text("#montar-retorno")
+
+
+def test_montar_usa_expressao_do_codigo(pagina):
+    analisar(pagina, "total = 0\nmedia = (a + b) / 2")
+    pagina.click("#exprDoCodigo")
+    pagina.wait_for_selector("#montar-area:not(.oculto) #pecas .peca")
+    assert pagina.input_value("#exprMontar") == "(a + b) / 2"
+    assert pagina.locator("#pecas .peca").count() == 5

@@ -7,6 +7,7 @@ from analisador import (analisar_lexico, analisar_sintatico, analisar_semantico,
                         REGRAS, EMBUTIDAS)
 from analisador.lexico import TOKEN_TYPES, PALAVRAS_RESERVADAS
 import ia
+from desafios import gerar_desafios
 
 app = Flask(__name__)
 CORS(app)
@@ -104,24 +105,51 @@ def analisar(codigo):
     }
 
 
-@app.route('/api/analisar', methods=['POST'])
-def analisar_codigo():
+def _codigo_da_requisicao():
+    """Valida o corpo {"codigo": "..."}. Retorna (codigo, None) ou (None, resposta_de_erro)."""
     if not request.is_json:
-        return jsonify({"erro": "Formato inválido."}), 400
+        return None, (jsonify({"erro": "Formato inválido."}), 400)
     dados = request.get_json(silent=True) or {}
     codigo = dados.get('codigo', '')
     if not isinstance(codigo, str):
-        return jsonify({"erro": "O campo 'codigo' deve ser um texto."}), 400
+        return None, (jsonify({"erro": "O campo 'codigo' deve ser um texto."}), 400)
     if not codigo or codigo.strip() == '':
-        return jsonify({"erro": "O código não pode estar vazio."}), 400
+        return None, (jsonify({"erro": "O código não pode estar vazio."}), 400)
     if len(codigo) > MAX_CARACTERES:
-        return jsonify({"erro": f"O código excede o limite de {MAX_CARACTERES} caracteres "
-                                f"({len(codigo)} enviados)."}), 400
+        return None, (jsonify({"erro": f"O código excede o limite de {MAX_CARACTERES} caracteres "
+                                       f"({len(codigo)} enviados)."}), 400)
+    return codigo, None
+
+
+ERRO_INTERNO = "Erro interno ao analisar o código. Tente novamente ou simplifique o programa."
+
+
+@app.route('/api/analisar', methods=['POST'])
+def analisar_codigo():
+    codigo, erro = _codigo_da_requisicao()
+    if erro:
+        return erro
     try:
         return jsonify(analisar(codigo)), 200
     except Exception:  # nunca expor detalhes internos ao estudante
         log.exception("Falha inesperada na análise (%d caracteres)", len(codigo))
-        return jsonify({"erro": "Erro interno ao analisar o código. Tente novamente ou simplifique o programa."}), 500
+        return jsonify({"erro": ERRO_INTERNO}), 500
+
+
+@app.route('/api/desafios', methods=['POST'])
+def desafios_do_codigo():
+    """Modo desafio: perguntas sobre o código (respondidas ANTES de ver o resultado) + a análise completa."""
+    codigo, erro = _codigo_da_requisicao()
+    if erro:
+        return erro
+    try:
+        analise = analisar(codigo)
+        perguntas = gerar_desafios(analise, codigo)
+    except Exception:
+        log.exception("Falha inesperada ao gerar desafios (%d caracteres)", len(codigo))
+        return jsonify({"erro": ERRO_INTERNO}), 500
+    log.info("desafio: %d pergunta(s): %s", len(perguntas), [p["tipo"] for p in perguntas])
+    return jsonify({"desafios": perguntas, "analise": analise}), 200
 
 
 @app.route('/api/gramatica', methods=['GET'])
