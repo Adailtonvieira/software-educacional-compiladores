@@ -169,15 +169,25 @@
   .peca.op { background: #fff0e0; color: #8a3b00; border-color: #8a3b00; border-radius: 20px; }
   .peca.folha { background: #e3f6ec; color: #0b5d3b; border-color: #0b5d3b; }
   .peca[aria-pressed="true"] { outline: 3px solid #f0a500; outline-offset: 2px; }
-  ul.montagem, ul.montagem ul { list-style: none; margin: 0; padding-left: 26px; }
-  ul.montagem { padding-left: 0; }
-  ul.montagem ul { border-left: 2px dashed #b5b5c3; margin-left: 12px; }
-  ul.montagem li { margin: 6px 0; }
-  .lado { font-size: .8rem; color: var(--suave); margin-right: 6px; }
+  /* árvore de cima para baixo: raiz no centro, filho esquerdo à esquerda e direito à direita, com linhas de ligação */
+  .quadro-montagem { overflow-x: auto; padding: 8px 0 4px; }
+  ul.montagem, ul.montagem ul { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; }
+  ul.montagem { min-width: max-content; margin: 0 auto; }
+  ul.montagem ul { position: relative; padding-top: 18px; }
+  ul.montagem li { position: relative; display: flex; flex-direction: column; align-items: center; padding: 18px 8px 0; }
+  ul.montagem li::before, ul.montagem li::after { content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: 18px;
+    border-top: 2px solid var(--borda); }
+  ul.montagem li::after { right: auto; left: 50%; border-left: 2px solid var(--borda); }
+  ul.montagem li:only-child { padding-top: 0; }
+  ul.montagem li:only-child::before, ul.montagem li:only-child::after { display: none; }
+  ul.montagem li:first-child::before, ul.montagem li:last-child::after { border: 0 none; }
+  ul.montagem li:last-child::before { border-right: 2px solid var(--borda); border-radius: 0 6px 0 0; }
+  ul.montagem li:first-child::after { border-radius: 6px 0 0 0; }
+  ul.montagem ul::before { content: ""; position: absolute; top: 0; left: 50%; height: 18px; border-left: 2px solid var(--borda); }
   .vaga { background: none; color: var(--suave); border: 2px dashed var(--borda); min-height: 40px; padding: 4px 14px; }
   .vaga:hover, .vaga.alvo { background: var(--destaque); color: var(--texto); }
-  .no-montado { display: inline-flex; align-items: center; gap: 4px; }
-  .no-montado .remover { background: none; color: var(--suave); border: none; min-height: 32px; padding: 0 6px; font-size: .8rem; text-decoration: underline; }
+  .no-montado { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+  .no-montado .remover { background: none; color: var(--suave); border: none; min-height: 24px; padding: 0 6px; font-size: .8rem; text-decoration: underline; }
   .no-montado.certo .peca { box-shadow: 0 0 0 3px #2e7d32; } .no-montado.certo::before { content: "✔ certo"; color: #2e7d32; font-weight: bold; font-size: .8rem; order: 2; }
   .no-montado.errado .peca { box-shadow: 0 0 0 3px #c43b3c; } .no-montado.errado::before { content: "✘ errado"; color: #c43b3c; font-weight: bold; font-size: .8rem; order: 2; }
   .no-montado .remover { order: 3; }
@@ -427,7 +437,7 @@
     <div id="montar-area" class="oculto">
       <p class="resumo-lexico" id="montar-instrucao"></p>
       <div class="pecas" id="pecas" aria-label="Peças disponíveis"></div>
-      <ul class="montagem" id="montagem" aria-label="Árvore em montagem"></ul>
+      <div class="quadro-montagem"><ul class="montagem" id="montagem" aria-label="Árvore em montagem"></ul></div>
       <div class="controles">
         <button type="button" id="btnVerificar">Verificar</button>
         <button type="button" class="secundario" id="btnDica">Dica</button>
@@ -1445,10 +1455,10 @@
   }
 
   function elementoVaga(vaga, lado) {
-    const li = el("li", {}, lado ? el("span", { class: "lado" }, lado) : null);
+    const li = el("li", {}, lado ? el("span", { class: "sr-only" }, lado) : null);
     if (!vaga.peca) {
       const b = el("button", { type: "button", class: "vaga" + (vaga.estado === "vazio" ? " faltando" : ""),
-        "aria-label": `vaga vazia${lado ? " (" + lado + ")" : " (raiz)"}` }, lado ? "＋ vaga" : "＋ raiz");
+        "aria-label": `vaga vazia${lado ? " (" + lado.replace(":", "") + ")" : " (raiz)"}` }, lado ? "＋ " + lado.replace(":", "") : "＋ raiz");
       b.addEventListener("click", () => { if (montar.selecionada) colocar(vaga, montar.selecionada); });
       b.addEventListener("dragover", (ev) => { ev.preventDefault(); b.classList.add("alvo"); });
       b.addEventListener("dragleave", () => b.classList.remove("alvo"));
