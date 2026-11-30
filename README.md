@@ -2,8 +2,9 @@
 
 Ferramenta web para apoiar o ensino de **compiladores**. O estudante escreve (ou escolhe) um programa em um
 **subconjunto de Python** e acompanha as etapas da compilação: os **tokens** reconhecidos pela análise léxica, a
-**árvore sintática abstrata (AST)** montada pela análise sintática e os **erros** de cada etapa, com linha, coluna e
-explicação.
+**árvore sintática abstrata (AST)** montada pela análise sintática, a **tabela de símbolos** construída pela análise
+semântica e os **erros** de cada etapa (léxicos, sintáticos e semânticos), com linha, coluna, regra violada e sugestão
+de correção.
 
 | Etapa | Situação | Conteúdo |
 |---|---|---|
@@ -11,7 +12,7 @@ explicação.
 | 2 | ✅ | Comunicação frontend ↔ backend e validação de entrada |
 | 3 | ✅ | **Análise léxica** (scanner), tabela de tokens, erros léxicos |
 | 4 | ✅ | **Análise sintática** (parser), AST, erros sintáticos |
-| 5 | ⏳ | Análise semântica e tabela de símbolos |
+| 5 | ✅ | **Análise semântica**, tabela de símbolos, erros semânticos com explicação da regra violada |
 
 ---
 
@@ -29,6 +30,7 @@ explicação.
 10. [Limitações conhecidas](#10-limitações-conhecidas)
 11. [Documentação complementar](#11-documentação-complementar)
 12. [Assistente de IA com Ollama (diferencial opcional)](#12-assistente-de-ia-com-ollama-diferencial-opcional)
+13. [Análise semântica e tabela de símbolos (Etapa 5)](#13-análise-semântica-e-tabela-de-símbolos-etapa-5)
 
 ---
 
@@ -56,15 +58,21 @@ software-educacional-compiladores/
 ├── backend/                     # Python 3.11 + Flask (porta 5000)
 │   ├── Dockerfile
 │   ├── requirements.txt
-│   ├── app.py                   # rota POST /api/analisar: validação e orquestração
+│   ├── app.py                   # rotas da API: validação, orquestração e logs
+│   ├── ia.py                    # assistente opcional (Ollama + Llama 3.2)
 │   ├── analisador/
 │   │   ├── __init__.py
 │   │   ├── lexico.py            # scanner + tokens estruturais de indentação
-│   │   └── sintatico.py         # parser descendente recursivo + AST
+│   │   ├── sintatico.py         # parser descendente recursivo + AST
+│   │   └── semantico.py         # análise semântica + tabela de símbolos (Etapa 5)
 │   └── tests/
 │       ├── test_scanner.py      # testes do scanner (análise léxica)
 │       ├── test_parser.py       # testes do parser (casos CT-xx)
-│       └── test_api_etapa4.py   # testes do endpoint e da validação de entrada
+│       ├── test_semantico.py    # testes do analisador semântico (cada regra, + e −)
+│       ├── test_api_etapa4.py   # testes do endpoint e da validação de entrada
+│       ├── test_api_etapa5.py   # testes do bloco "semantico" do endpoint
+│       └── test_ia.py           # testes da integração com o Ollama (simulado)
+├── avaliacao/                   # formulário, análise das respostas e testes funcionais (Etapa 5)
 ├── tests_interface/
 │   └── test_interface.py        # testes da interface no navegador (Playwright)
 ├── frontend/                    # HTML/CSS/JS puro servido por nginx (porta 8080)
@@ -73,6 +81,8 @@ software-educacional-compiladores/
 │   └── index.html
 └── docs/
     ├── gramatica.md             # gramática, estratégia do parser e estrutura da AST
+    ├── semantica.md             # escopo semântico, regras, tabela de símbolos, contrato
+    ├── protocolo-avaliacao.md   # protocolo da avaliação por pares
     ├── casos-de-teste.md        # casos de teste planejados (válidos, inválidos, borda)
     ├── registro_testes.md       # registro das execuções dos testes
     ├── fluxograma.md            # fluxograma e arquitetura (+ .png, .pdf, .dot)
@@ -133,7 +143,10 @@ docker compose exec -e PYTHONPATH=/app backend pytest tests/ -v
 | `tests/test_scanner.py` | Cada categoria léxica, prefixos de palavras reservadas, operadores de dois caracteres, comentários, linha e coluna, acúmulo de vários erros, número malformado, string não fechada, programa completo |
 | `tests/test_parser.py` | Estrutura da AST (precedência, associatividade, blocos), erros sintáticos e casos de borda |
 | `tests/test_api_etapa4.py` | Formato da resposta (`lexico`, `sintatico`), compatibilidade com a Etapa 3, rota `/api/gramatica`, validação de entrada (vazio, limite, não texto, sem JSON) |
-| `tests_interface/test_interface.py` | Interface no navegador: árvore exibida, erros léxico × sintático, destaque de nó, expandir/recolher, filtro, exportação, passo a passo, consistência tabela × árvore, todos os exemplos, tela de celular |
+| `tests/test_semantico.py` | Cada regra semântica com caso positivo e negativo, escopos e sombreamento, tipos, ausência de cascata, atributos e posições da tabela de símbolos |
+| `tests/test_api_etapa5.py` | Bloco `semantico` da resposta, tabela parcial, semântica não executada com erro léxico/sintático, campos das Etapas 3 e 4 preservados |
+| `tests/test_ia.py` | Integração com o Ollama (simulado), inclusive explicação de erro semântico e de símbolo |
+| `tests_interface/test_interface.py` | Interface no navegador: árvore exibida, erros léxico × sintático × semântico, tabela de símbolos por escopo, destaque de nó, símbolo e erro, expandir/recolher, filtro, exportação, passo a passo (sem rolar a página), arrastar a árvore, tema escuro, consistência entre tabelas e árvore, todos os exemplos, tela de celular |
 
 **Testes da interface** (rodam fora do Docker, com a aplicação no ar):
 
@@ -141,6 +154,12 @@ docker compose exec -e PYTHONPATH=/app backend pytest tests/ -v
 pip install pytest playwright
 playwright install chromium
 pytest tests_interface -v
+```
+
+**Relatório dos testes funcionais por grupo** (entradas válidas e inválidas, esperado × observado):
+
+```bash
+PYTHONPATH=backend python avaliacao/testes_funcionais.py   # gera avaliacao/resultados/testes_funcionais.md
 ```
 
 Os casos estão documentados em [`docs/casos-de-teste.md`](docs/casos-de-teste.md) e as execuções em
@@ -250,7 +269,7 @@ Tipos de nó da AST: `Programa`, `Atribuicao`, `Identificador`, `Se`, `Enquanto`
 
 | HTTP | Quando | Corpo |
 |---|---|---|
-| 200 | Entrada válida (mesmo que o código tenha erros léxicos ou sintáticos) | objeto de análise (abaixo) |
+| 200 | Entrada válida (mesmo que o código tenha erros léxicos, sintáticos ou semânticos) | objeto de análise (abaixo) |
 | 400 | Corpo não é JSON, `codigo` ausente ou não textual, vazio, só espaços ou acima de 5000 caracteres | `{"erro": "<mensagem>"}` |
 | 500 | Falha inesperada no servidor (nenhum detalhe interno é exposto) | `{"erro": "Erro interno ao analisar o código..."}` |
 
@@ -258,13 +277,15 @@ Tipos de nó da AST: `Programa`, `Atribuicao`, `Identificador`, `Se`, `Enquanto`
 
 | Campo | Tipo | Descrição |
 |---|---|---|
-| `sucesso` | booleano | `true` se não houve nenhum erro |
+| `sucesso` | booleano | `true` se não houve erro léxico nem sintático (significado da Etapa 3, preservado) |
 | `tokens` | lista de Token | tokens na ordem do código (também quando há erros léxicos) |
 | `erros` | lista de Erro | erros léxicos (todos) e, se o parser rodou, o primeiro erro sintático |
 | `ast` | No ou `null` | árvore sintática; `null` se houve erro ou o parser não rodou |
-| `etapas` | objeto | `lexica`: `ok`/`erro`; `sintatica`: `ok`/`erro`/`nao_executada`; `semantica`: `nao_implementada` |
+| `etapas` | objeto | `lexica`: `ok`/`erro`; `sintatica` e `semantica`: `ok`/`erro`/`nao_executada` |
 | `lexico` | objeto | `sucesso`, `tokens`, `erros` (só os léxicos) |
 | `sintatico` | objeto | `executado`, `sucesso`, `ast`, `erros` (só os sintáticos), `tokens_consumidos` (quantos tokens o parser consumiu) e `motivo` (por que não foi executado, ou `null`) |
+| `semantico` | objeto | **Etapa 5:** `executado`, `sucesso`, `tabelaSimbolos`, `escopos`, `erros`, `avisos` e `motivo` (detalhes em [`docs/semantica.md`](docs/semantica.md#4-contrato-de-comunicação)) |
+| `sucesso_total` | booleano | **Etapa 5:** `true` se as três análises terminaram sem erros |
 
 **Token:** `tipo` (categoria da seção 5), `lexema` (texto original), `linha`, `coluna` (inteiros a partir de 1).
 
@@ -277,6 +298,16 @@ Tipos de nó da AST: `Programa`, `Atribuicao`, `Identificador`, `Se`, `Enquanto`
 **No (AST):** `tipo`, `valor` (texto ou `null`), `regra` (não terminal que reconheceu o nó), `linha` e `coluna` (token
 que identifica o nó), `inicio` e `fim` (`{linha, coluna}` do trecho completo) e `filhos` (lista de No). Tipos de nó e
 exemplos em [`docs/gramatica.md`](docs/gramatica.md#8-estrutura-da-ast).
+
+**Erro semântico:** `tipo` = `"ERRO_SEMANTICO"` (ou `"AVISO_SEMANTICO"`), `gravidade`, `regra` (código, ex.:
+`IDENTIFICADOR_NAO_DEFINIDO`), `titulo`, `lexema`, `linha`, `coluna`, `inicio`, `fim`, `mensagem`, `explicacao` (regra da
+linguagem), `dica` (sugestão de correção), `escopo` e `no` (nó da AST de origem).
+
+**Símbolo:** `nome`, `categoria` (`variavel`/`parametro`/`funcao`), `tipo`, `escopo`, `linha`, `coluna`,
+`inicializado`, `usado`, `usos`, `atribuicoes`, `sombreia`, `no` e, para funções, `parametros`, `aridade` e
+`tipo_retorno`.
+
+**Regras semânticas:** `GET /api/semantica/regras` devolve o catálogo de regras e as funções embutidas aceitas.
 
 **Gramática:** `GET /api/gramatica` devolve `simbolo_inicial`, `producoes`, `nao_terminais`, `terminais` (com a
 categoria de token correspondente) e `categorias_lexicas`.
@@ -304,7 +335,30 @@ Sucesso:
       ]
     }]
   },
-  "etapas": { "lexica": "ok", "sintatica": "ok", "semantica": "nao_implementada" }
+  "etapas": { "lexica": "ok", "sintatica": "ok", "semantica": "ok" },
+  "semantico": {
+    "executado": true, "sucesso": true,
+    "tabelaSimbolos": [
+      { "nome": "x", "categoria": "variavel", "tipo": "int", "escopo": "global", "linha": 1, "coluna": 1,
+        "inicializado": true, "usado": false }
+    ],
+    "erros": [], "avisos": []
+  },
+  "sucesso_total": true
+}
+```
+
+Erro semântico (`x = 10` / `total = x + y`): `sucesso` continua `true` (léxico e sintático ok) e o erro vem em
+`semantico.erros`:
+
+```json
+{
+  "tipo": "ERRO_SEMANTICO", "gravidade": "erro", "regra": "IDENTIFICADOR_NAO_DEFINIDO", "titulo": "Nome não definido",
+  "lexema": "y", "linha": 2, "coluna": 13,
+  "mensagem": "Erro semântico na linha 2, coluna 13: o nome 'y' foi usado, mas não recebeu valor neste escopo nem em escopos externos.",
+  "explicacao": "Em Python, uma variável só existe depois de receber um valor com '='. ...",
+  "dica": "Atribua um valor antes de usá-lo, por exemplo 'y = 0'.",
+  "escopo": "global", "no": { "tipo": "Identificador", "valor": "y", "linha": 2, "coluna": 13 }
 }
 ```
 
@@ -324,7 +378,7 @@ Vários erros léxicos acumulados, para o código `a = @` / `b = $` em duas linh
     { "tipo": "ERRO_LEXICO", "lexema": "$", "linha": 2, "coluna": 5, "mensagem": "Caractere não reconhecido: '$'" }
   ],
   "ast": null,
-  "etapas": { "lexica": "erro", "sintatica": "nao_executada", "semantica": "nao_implementada" }
+  "etapas": { "lexica": "erro", "sintatica": "nao_executada", "semantica": "nao_executada" }
 }
 ```
 
@@ -345,17 +399,23 @@ Entrada inválida (HTTP 400):
 { "erro": "O código não pode estar vazio." }
 ```
 
-A Etapa 4 **acrescentou** `ast`, `etapas`, `lexico` e `sintatico`; os campos da Etapa 3 (`sucesso`, `tokens`,
-`erros`) continuam iguais. Os exemplos acima mostram só parte dos campos de cada nó.
+A Etapa 4 **acrescentou** `ast`, `etapas`, `lexico` e `sintatico`, e a Etapa 5 acrescentou `semantico` e
+`sucesso_total`. Os campos da Etapa 3 (`sucesso`, `tokens`, `erros`) continuam iguais: os erros semânticos ficam só em
+`semantico.erros`. A única mudança de valor é `etapas.semantica`, que deixou de ser `"nao_implementada"`. Os exemplos
+acima mostram só parte dos campos.
 
 ---
 
 ## 8. Interface
 
-1. **Código-fonte:** editor com 15 exemplos (válidos, com erro léxico e com erro sintático), contador de caracteres e
-   atalho **Ctrl+Enter**. A tecla Tab insere 4 espaços; **Esc** seguido de **Tab** sai do editor.
-2. **Etapas da compilação:** situação de cada etapa (concluída, com erros, não executada ou não implementada) e os erros
-   léxicos e sintáticos em caixas separadas, com posição clicável, esperado, encontrado e dica.
+1. **Código-fonte:** editor com 29 exemplos (válidos, com erro léxico, sintático ou semântico e com aviso semântico),
+   contador de caracteres e atalho **Ctrl+Enter**. A tecla Tab insere 4 espaços; **Esc** seguido de **Tab** sai do editor.
+2. **Etapas da compilação:** situação das três etapas (concluída, com erros ou não executada) e os erros em caixas
+   separadas. Cada erro tem um rótulo com texto e ícone, para não depender só da cor: 🔤 LÉXICO, 🧩 SINTÁTICO,
+   🧠 SEMÂNTICO ou ⚠ AVISO. Os erros semânticos mostram:
+   - a posição clicável, que destaca o trecho no código e o nó na AST;
+   - a regra violada, o "por quê" (a regra da linguagem) e o "como corrigir";
+   - o nó da AST de origem.
 3. **Tokens (análise léxica):**
    - **código classificado**, com cada trecho colorido pela categoria, erros sublinhados e comentários em itálico;
    - **legenda** com a quantidade de tokens por categoria e a explicação de cada uma (passe o mouse);
@@ -363,15 +423,25 @@ A Etapa 4 **acrescentou** `ast`, `etapas`, `lexico` e `sintatico`; os campos da 
    - explicação de como o scanner decide a categoria e por que continua após um erro.
 4. **AST:**
    - visão hierárquica (expandir e recolher tudo) e visão gráfica com **zoom** (−, +, 100%, *Ajustar à tela* e
-     Ctrl + roda do mouse); ao abrir, a árvore gráfica é ajustada para caber inteira no quadro;
+     Ctrl + roda do mouse, que amplia no ponto do mouse). Ao abrir, a árvore gráfica é ajustada para caber inteira no
+     quadro;
+   - a árvore gráfica pode ser **arrastada para qualquer lado** com o mouse ou o dedo. Também se move com a roda do
+     mouse, com as setas do teclado (quadro selecionado) e pelo botão *Centralizar*;
    - cada nó tem cor **e** selo com letra e, na visão gráfica, forma própria: comando (C, retângulo), expressão
      (X, elipse), folha (F, pílula), estrutura (E, tracejado);
    - clicar em um nó mostra a **regra gramatical** que o reconheceu, seleciona o **trecho completo** no editor e
      destaca o token na tabela e no código classificado;
    - **filtro por tipo de nó** e **exportação da AST em JSON**;
    - **passo a passo:** mostra a ordem em que o parser concluiu cada nó, com a regra usada, avançando, voltando ou
-     reproduzindo automaticamente;
+     reproduzindo automaticamente. Ao clicar em *Próximo*, a página fica parada: o trecho é destacado no código
+     classificado e o foco continua no botão;
    - explicação da diferença entre tokens, árvore de derivação e AST.
+5. **Tabela de símbolos:** uma tabela por escopo (global e cada função) com nome, categoria, tipo inferido, linha,
+   coluna, inicializado, usado e observações (parâmetros, tipo de retorno, sombreamento). Clicar em um símbolo destaca a
+   declaração e os usos no código classificado e o nó na AST.
+6. **Professor virtual (IA, opcional):** explica nós, tokens, erros (inclusive semânticos) e símbolos.
+
+**Tema escuro:** botão 🌙 no topo. A escolha fica salva no navegador; sem escolha salva, segue a preferência do sistema.
 
 Acessibilidade: operação completa pelo teclado, árvore em texto legível por leitores de tela, botões A−/A+ para o
 tamanho da fonte, foco visível e layout de uma coluna em telas estreitas.
@@ -391,6 +461,12 @@ tamanho da fonte, foco visível e layout de uma coluna em telas estreitas.
 - **Parênteses não viram nós da AST:** a forma da árvore já representa a precedência.
 - **Gramática como fonte única:** o dicionário `GRAMATICA` alimenta o parser, as mensagens de erro, os nós da AST e a
   rota `/api/gramatica`, evitando que documentação e código divirjam.
+- **Semântica só com AST válida:** com erro léxico ou sintático a análise semântica não roda (ver
+  [`docs/semantica.md`](docs/semantica.md#5-decisão-sobre-erros-léxicos-e-sintáticos)).
+- **Análise semântica em duas passadas por escopo** (coleta e verificação), porque em Python um nome é local se
+  receber valor em qualquer ponto da função.
+- **Sem erros em cascata:** cada nome não definido é relatado uma vez por escopo, e expressões com erro ficam com tipo
+  `desconhecido`.
 - **Limites de segurança:** 5000 caracteres por análise e 100 níveis de aninhamento. A interface insere conteúdo
   apenas como texto, nunca como HTML.
 
@@ -398,7 +474,9 @@ tamanho da fonte, foco visível e layout de uma coluna em telas estreitas.
 
 ## 10. Limitações conhecidas
 
-- A análise semântica e a tabela de símbolos ainda não existem (Etapa 5).
+- A análise semântica não acompanha o fluxo de execução: uma variável definida só dentro de um `if` é aceita depois
+  dele. Os tipos são inferidos de forma simples, e os parâmetros ficam com tipo `desconhecido`. A lista completa está em
+  [`docs/semantica.md`](docs/semantica.md#14-o-que-não-está-no-escopo-e-por-quê).
 - O parser relata apenas o primeiro erro sintático.
 - Strings não aceitam aspas escapadas (`\"`) nem aspas triplas; números não aceitam notação científica, hexadecimal ou
   `_` como separador.
@@ -412,6 +490,8 @@ tamanho da fonte, foco visível e layout de uma coluna em telas estreitas.
 ## 11. Documentação complementar
 
 - [`docs/gramatica.md`](docs/gramatica.md): gramática, parser e AST.
+- [`docs/semantica.md`](docs/semantica.md): análise semântica, regras, tabela de símbolos e contrato.
+- [`docs/protocolo-avaliacao.md`](docs/protocolo-avaliacao.md): protocolo da avaliação por pares.
 - [`docs/casos-de-teste.md`](docs/casos-de-teste.md): casos de teste por categoria.
 - [`docs/registro_testes.md`](docs/registro_testes.md): registro das execuções.
 - [`docs/fluxograma.md`](docs/fluxograma.md): fluxograma do sistema e arquitetura.
@@ -566,3 +646,38 @@ while i < 3:
 - O desempenho depende da máquina; sem GPU as respostas são lentas.
 - O backend recebe a resposta aos poucos, mas a interface mostra o texto só quando ele fica pronto.
 - O contexto enviado é limitado a 3500 caracteres; programas grandes são truncados.
+
+---
+
+## 13. Análise semântica e tabela de símbolos (Etapa 5)
+
+Documentação completa em [`docs/semantica.md`](docs/semantica.md). Resumo:
+
+- **Fluxo:** código → scanner → tokens → parser → AST → **analisador semântico** (percorre a AST) → tabela de símbolos
+  e diagnósticos → resposta da API.
+- **Estratégia:** percorrimento da AST em duas passadas por escopo. A primeira coleta os nomes que recebem valor no
+  escopo; a segunda verifica, na ordem do código, leituras, chamadas e operações.
+- **Escopos:** global e um por função (`if` e `while` não criam escopo em Python); a busca vai do mais interno para o
+  mais externo e depois para as funções embutidas. O sombreamento é permitido e indicado na tabela.
+- **Regras verificadas (erros):**
+  - nome não definido;
+  - uso antes da atribuição;
+  - variável local lida antes de receber valor (*UnboundLocalError*);
+  - função não definida;
+  - função chamada antes do `def`;
+  - chamada de algo que não é função;
+  - número de argumentos;
+  - parâmetro repetido;
+  - `return` fora de função;
+  - tipos incompatíveis;
+  - divisão por zero literal.
+- **Avisos:** função redefinida ou sobrescrita e função embutida sobrescrita.
+- **Fora do escopo:** análise de fluxo, tipos de parâmetros e argumentos, condição booleana (não se aplica a Python),
+  `global`/`nonlocal`. A justificativa de cada item está em `docs/semantica.md`.
+- **Novidade:** cada diagnóstico explica a regra violada e sugere a correção (inclusive nome parecido). A tabela de
+  símbolos é interativa e ligada ao código e à AST, e cada diagnóstico indica o nó da AST de origem. A pergunta N2 do
+  formulário avalia esse recurso.
+- **Logs visíveis:** cada análise gera uma linha de resumo no console do backend (`docker compose logs -f backend`),
+  sem o código do estudante.
+- **Relação com a Etapa 6:** a AST anotada com tipos e símbolos e o modo guiado da análise semântica partem dos campos
+  `no`, `usos` e `atribuicoes`, que já existem na resposta.

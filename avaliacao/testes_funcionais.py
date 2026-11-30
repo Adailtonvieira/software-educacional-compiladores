@@ -30,6 +30,7 @@ GRUPOS = {
     "valido": "Entrada válida",
     "lexico": "Inválida: erro léxico",
     "sintatico": "Inválida: erro sintático",
+    "semantico": "Inválida: erro semântico",
     "validacao": "Inválida: validação da entrada",
     "borda": "Caso de borda",
 }
@@ -52,6 +53,10 @@ def _expr(ast):
 def _resumo(resp, http):
     if http != 200:
         return f"HTTP {http}: {resp.get('erro')}"
+    sem = resp.get("semantico") or {}
+    if not resp["erros"] and sem.get("erros"):
+        e = sem["erros"][0]
+        return f"Erro semântico L{e['linha']}:C{e['coluna']} [{e['regra']}]"
     if resp["erros"]:
         e = resp["erros"][0]
         fase = "léxico" if not resp["lexico"]["sucesso"] else "sintático"
@@ -62,6 +67,14 @@ def _resumo(resp, http):
 
 def _erro(resp):
     return resp["erros"][0] if resp.get("erros") else {}
+
+
+def _regras(resp):
+    return [e["regra"] for e in (resp.get("semantico") or {}).get("erros", [])]
+
+
+def _sem_ok(resp):
+    return resp["semantico"]["executado"] and resp["semantico"]["sucesso"]
 
 
 def _texto_erro(resp):
@@ -110,6 +123,15 @@ CASOS = [
      lambda r, h: r["sucesso"] and any(
          t["lexema"] == "+" and t["linha"] == _expr(r["ast"])["linha"] and t["coluna"] == _expr(r["ast"])["coluna"]
          for t in r["tokens"])),
+    ("CT-14", "valido", "x = 10\ndef dobro(x):\n    r = x * 2\n    return r\nprint(dobro(x))\n",
+     "semântica sem erros; escopos global e dobro; parâmetro x sombreia o global",
+     lambda r, h: _sem_ok(r) and [e["nome"] for e in r["semantico"]["escopos"]] == ["global", "dobro"]
+     and any(s["nome"] == "x" and s["escopo"] == "dobro" and s["sombreia"] == "global"
+             for s in r["semantico"]["tabelaSimbolos"])),
+    ("CT-15", "valido", "def fat(n):\n    if n <= 1:\n        return 1\n    return n * fat(n - 1)\nprint(fat(5))\n",
+     "recursão aceita; tabela com fat (função) e n (parâmetro)",
+     lambda r, h: _sem_ok(r) and {(s["nome"], s["categoria"]) for s in r["semantico"]["tabelaSimbolos"]}
+     == {("fat", "funcao"), ("n", "parametro")}),
     ("CT-40", "lexico", "x = 12abc", "erro léxico 'Literal numérico malformado' em L1:C5",
      lambda r, h: not r["lexico"]["sucesso"] and "malformado" in _texto_erro(r)
      and (_erro(r).get("linha"), _erro(r).get("coluna")) == (1, 5)),
@@ -145,6 +167,36 @@ CASOS = [
     ("CT-31", "sintatico", "x = 1 +", "campos do contrato presentes e AST nula",
      lambda r, h: r["ast"] is None and all(k in _erro(r) for k in
                                            ("tipo", "linha", "coluna", "esperado", "encontrado", "mensagem", "dica"))),
+    ("CT-60", "semantico", "y = x + 1", "IDENTIFICADOR_NAO_DEFINIDO em L1:C5",
+     lambda r, h: _regras(r) == ["IDENTIFICADOR_NAO_DEFINIDO"]
+     and (r["semantico"]["erros"][0]["linha"], r["semantico"]["erros"][0]["coluna"]) == (1, 5)),
+    ("CT-61", "semantico", "def soma(a, b):\n    return a + b\nr = soma(1)\n", "NUMERO_DE_ARGUMENTOS",
+     lambda r, h: _regras(r) == ["NUMERO_DE_ARGUMENTOS"]),
+    ("CT-62", "semantico", "r = f(2)", "FUNCAO_NAO_DEFINIDA",
+     lambda r, h: _regras(r) == ["FUNCAO_NAO_DEFINIDA"]),
+    ("CT-63", "semantico", "return 1", "RETORNO_FORA_DE_FUNCAO",
+     lambda r, h: _regras(r) == ["RETORNO_FORA_DE_FUNCAO"]),
+    ("CT-64", "semantico", 'x = "a" + 1', "TIPOS_INCOMPATIVEIS no operador '+'",
+     lambda r, h: _regras(r) == ["TIPOS_INCOMPATIVEIS"] and r["semantico"]["erros"][0]["lexema"] == "+"),
+    ("CT-65", "semantico", "print(x)\nx = 1\n", "USO_ANTES_DA_ATRIBUICAO",
+     lambda r, h: _regras(r) == ["USO_ANTES_DA_ATRIBUICAO"]),
+    ("CT-66", "semantico", "x = 1\ndef f():\n    print(x)\n    x = 2\n", "LOCAL_USADA_ANTES_DA_ATRIBUICAO",
+     lambda r, h: _regras(r) == ["LOCAL_USADA_ANTES_DA_ATRIBUICAO"]),
+    ("CT-67", "semantico", "r = g(1)\ndef g(n):\n    return n\n", "FUNCAO_USADA_ANTES_DA_DEFINICAO",
+     lambda r, h: _regras(r) == ["FUNCAO_USADA_ANTES_DA_DEFINICAO"]),
+    ("CT-68", "semantico", "def f(a, a):\n    return a\n", "PARAMETRO_DUPLICADO",
+     lambda r, h: _regras(r) == ["PARAMETRO_DUPLICADO"]),
+    ("CT-69", "semantico", "x = 3\ny = x(2)\n", "NAO_E_FUNCAO",
+     lambda r, h: _regras(r) == ["NAO_E_FUNCAO"]),
+    ("CT-70", "semantico", "x = 10 / 0", "DIVISAO_POR_ZERO",
+     lambda r, h: _regras(r) == ["DIVISAO_POR_ZERO"]),
+    ("CT-71", "semantico", "y = z + 1\nw = z * 2\n", "um único erro para 'z' (sem cascata)",
+     lambda r, h: _regras(r) == ["IDENTIFICADOR_NAO_DEFINIDO"]),
+    ("CT-72", "semantico", "def f():\n    return 1\ndef f():\n    return 2\n",
+     "aviso REDEFINICAO_DE_FUNCAO; semântica com sucesso",
+     lambda r, h: _sem_ok(r) and [a["regra"] for a in r["semantico"]["avisos"]] == ["REDEFINICAO_DE_FUNCAO"]),
+    ("CT-73", "sintatico", "if x > 0", "erro sintático: semântica não executada",
+     lambda r, h: r["etapas"]["semantica"] == "nao_executada" and not r["semantico"]["executado"]),
     ("CT-50", "borda", "# só comentário\n# outro\n", "sucesso; Programa sem filhos",
      lambda r, h: r["sucesso"] and _filhos(r["ast"]) == []),
     ("CT-51", "borda", "print(1)", "AST com 1 comando",
@@ -214,8 +266,7 @@ def gravar(linhas, pasta):
     for l in linhas:
         md.append(f"| {l['id']} | {GRUPOS[l['grupo']]} | `{_md_cel(l['entrada'])}` | {_md_cel(l['esperado'])} | "
                   f"{_md_cel(l['observado'])} | {l['status']} |")
-    md += ["", "Casos semânticos (CT-60 a CT-64) não foram executados: a análise semântica ainda não está implementada.",
-           ""]
+    md.append("")
     with open(os.path.join(pasta, "testes_funcionais.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(md))
     return total, aprov

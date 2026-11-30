@@ -18,7 +18,7 @@
 
 const INSTRUMENTO = {
   "titulo": "Avaliação do Software Educacional de Compiladores (subconjunto de Python)",
-  "versao": "2.0",
+  "versao": "2.1",
   "escala_concordancia": {
     "min": 1,
     "max": 5,
@@ -58,12 +58,12 @@ const INSTRUMENTO = {
   "novidade": [
     {
       "id": "N1",
-      "titulo": "[N1] A ligação entre o nó selecionado na árvore, o token destacado na tabela e o trecho destacado no código ajudou você a entender como o código-fonte se transforma na árvore sintática (AST).",
+      "titulo": "[N1] A ligação entre a árvore, as tabelas e o código (ao clicar em um nó, token ou símbolo, o trecho correspondente é destacado) ajudou você a entender como o código-fonte se transforma na árvore sintática (AST).",
       "nao_se_aplica": false
     },
     {
       "id": "N2",
-      "titulo": "[N2] Os campos \"esperado\", \"encontrado\" e \"dica\" da mensagem de erro me ajudaram a corrigir o erro sintático.",
+      "titulo": "[N2] As mensagens de erro, que explicam a regra violada e sugerem a correção, ajudaram você a entender e corrigir os erros.",
       "nao_se_aplica": false
     }
   ],
@@ -74,7 +74,7 @@ const INSTRUMENTO = {
     },
     {
       "id": "G2",
-      "titulo": "[G2] O software contribuiu para minha compreensão sobre análise léxica e sintática."
+      "titulo": "[G2] O software contribuiu para minha compreensão sobre análise léxica, sintática e semântica."
     }
   ],
   "adjetivo": {

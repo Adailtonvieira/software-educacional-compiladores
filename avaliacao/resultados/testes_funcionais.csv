@@ -4,23 +4,23 @@ CT-02,valido,x = 1 + 2 * 3,'*' é filho de '+' (precedência),Sucesso; 7 tokens;
 CT-03,valido,x = (1 + 2) * 3,'+' é filho de '*'; parênteses não viram nós,Sucesso; 9 tokens; topo: Atribuicao,aprovado
 CT-04,valido,x = 10 - 3 - 2,associatividade à esquerda: (10 - 3) - 2,Sucesso; 7 tokens; topo: Atribuicao,aprovado
 CT-05,valido,x = -3.5,OperacaoUnaria(-) com LiteralReal,Sucesso; 4 tokens; topo: Atribuicao,aprovado
-CT-06,valido,ok = x >= 10,OperacaoRelacional(>=),Sucesso; 5 tokens; topo: Atribuicao,aprovado
+CT-06,valido,ok = x >= 10,OperacaoRelacional(>=),Erro semântico L1:C6 [IDENTIFICADOR_NAO_DEFINIDO],aprovado
 CT-07,valido,"if x > 0:
     y = 1
-",nó Se com condição e bloco,Sucesso; 8 tokens; topo: Se,aprovado
+",nó Se com condição e bloco,Erro semântico L1:C4 [IDENTIFICADOR_NAO_DEFINIDO],aprovado
 CT-08,valido,"if x > 0:
     y = 1
 else:
     y = 2
-",Se com blocos então e senão,Sucesso; 13 tokens; topo: Se,aprovado
+",Se com blocos então e senão,Erro semântico L1:C4 [IDENTIFICADOR_NAO_DEFINIDO],aprovado
 CT-09,valido,"while i < 3:
     i = i + 1
-",nó Enquanto,Sucesso; 10 tokens; topo: Enquanto,aprovado
+",nó Enquanto,Erro semântico L1:C7 [USO_ANTES_DA_ATRIBUICAO],aprovado
 CT-10,valido,"while i < 10:
     if i == 5:
         print(i)
     i = i + 1
-",blocos aninhados: Se e Atribuicao no corpo,Sucesso; 19 tokens; topo: Enquanto,aprovado
+",blocos aninhados: Se e Atribuicao no corpo,Erro semântico L1:C7 [USO_ANTES_DA_ATRIBUICAO],aprovado
 CT-11,valido,"def soma(a, b):
     return a + b
 ",Funcao(soma) com parâmetros e Retorno,Sucesso; 12 tokens; topo: Funcao,aprovado
@@ -37,6 +37,18 @@ else:
     print(""pequeno"")
 ",5 comandos de topo na ordem do código,"Sucesso; 49 tokens; topo: Funcao, Atribuicao, Atribuicao, Enquanto, Se",aprovado
 CT-13,valido,x = 1 + 2,posição do nó '+' igual à do token '+',Sucesso; 5 tokens; topo: Atribuicao,aprovado
+CT-14,valido,"x = 10
+def dobro(x):
+    r = x * 2
+    return r
+print(dobro(x))
+",semântica sem erros; escopos global e dobro; parâmetro x sombreia o global,"Sucesso; 23 tokens; topo: Atribuicao, Funcao, Chamada",aprovado
+CT-15,valido,"def fat(n):
+    if n <= 1:
+        return 1
+    return n * fat(n - 1)
+print(fat(5))
+",recursão aceita; tabela com fat (função) e n (parâmetro),"Sucesso; 29 tokens; topo: Funcao, Chamada",aprovado
 CT-40,lexico,x = 12abc,erro léxico 'Literal numérico malformado' em L1:C5,Erro léxico L1:C5 — Literal numérico malformado: '12abc' (um nome não pode começar com dígito),aprovado
 CT-41,lexico,"x = ""abc",erro léxico 'String não fechada',"Erro léxico L1:C5 — String não fechada: ""abc (faltou a aspa final na mesma linha)",aprovado
 CT-42,lexico,"x = @
@@ -64,6 +76,42 @@ CT-30,sintatico,"for i in x:
     y = 1
 ",'for' não suportado nesta versão,Erro sintático L1:C1 — A estrutura 'for' não é suportada nesta versão.,aprovado
 CT-31,sintatico,x = 1 +,campos do contrato presentes e AST nula,"Erro sintático L1:C8 — Esperado um operando (número, texto, variável, chamada ou '('), mas foi encontrado fim da linha.",aprovado
+CT-60,semantico,y = x + 1,IDENTIFICADOR_NAO_DEFINIDO em L1:C5,Erro semântico L1:C5 [IDENTIFICADOR_NAO_DEFINIDO],aprovado
+CT-61,semantico,"def soma(a, b):
+    return a + b
+r = soma(1)
+",NUMERO_DE_ARGUMENTOS,Erro semântico L3:C5 [NUMERO_DE_ARGUMENTOS],aprovado
+CT-62,semantico,r = f(2),FUNCAO_NAO_DEFINIDA,Erro semântico L1:C5 [FUNCAO_NAO_DEFINIDA],aprovado
+CT-63,semantico,return 1,RETORNO_FORA_DE_FUNCAO,Erro semântico L1:C1 [RETORNO_FORA_DE_FUNCAO],aprovado
+CT-64,semantico,"x = ""a"" + 1",TIPOS_INCOMPATIVEIS no operador '+',Erro semântico L1:C9 [TIPOS_INCOMPATIVEIS],aprovado
+CT-65,semantico,"print(x)
+x = 1
+",USO_ANTES_DA_ATRIBUICAO,Erro semântico L1:C7 [USO_ANTES_DA_ATRIBUICAO],aprovado
+CT-66,semantico,"x = 1
+def f():
+    print(x)
+    x = 2
+",LOCAL_USADA_ANTES_DA_ATRIBUICAO,Erro semântico L3:C11 [LOCAL_USADA_ANTES_DA_ATRIBUICAO],aprovado
+CT-67,semantico,"r = g(1)
+def g(n):
+    return n
+",FUNCAO_USADA_ANTES_DA_DEFINICAO,Erro semântico L1:C5 [FUNCAO_USADA_ANTES_DA_DEFINICAO],aprovado
+CT-68,semantico,"def f(a, a):
+    return a
+",PARAMETRO_DUPLICADO,Erro semântico L1:C10 [PARAMETRO_DUPLICADO],aprovado
+CT-69,semantico,"x = 3
+y = x(2)
+",NAO_E_FUNCAO,Erro semântico L2:C5 [NAO_E_FUNCAO],aprovado
+CT-70,semantico,x = 10 / 0,DIVISAO_POR_ZERO,Erro semântico L1:C8 [DIVISAO_POR_ZERO],aprovado
+CT-71,semantico,"y = z + 1
+w = z * 2
+",um único erro para 'z' (sem cascata),Erro semântico L1:C5 [IDENTIFICADOR_NAO_DEFINIDO],aprovado
+CT-72,semantico,"def f():
+    return 1
+def f():
+    return 2
+",aviso REDEFINICAO_DE_FUNCAO; semântica com sucesso,"Sucesso; 14 tokens; topo: Funcao, Funcao",aprovado
+CT-73,sintatico,if x > 0,erro sintático: semântica não executada,"Erro sintático L1:C9 — Esperado ':' ao final do if, mas foi encontrado fim da linha.",aprovado
 CT-50,borda,"# só comentário
 # outro
 ",sucesso; Programa sem filhos,Sucesso; 0 tokens; topo: (vazio),aprovado

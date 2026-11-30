@@ -1,6 +1,6 @@
 {
   "titulo": "Avaliação do Software Educacional de Compiladores (subconjunto de Python)",
-  "versao": "2.0",
+  "versao": "2.1",
   "escala_concordancia": {
     "min": 1,
     "max": 5,
@@ -14,30 +14,68 @@
     "recusa": "Não concordo"
   },
   "perfil": [
-    {"id": "P1", "titulo": "[P1] Qual é a sua situação na disciplina de Compiladores?", "opcoes": ["Estou cursando", "Já cursei", "Ainda não cursei"]}
+    {
+      "id": "P1",
+      "titulo": "[P1] Qual é a sua situação na disciplina de Compiladores?",
+      "opcoes": [
+        "Estou cursando",
+        "Já cursei",
+        "Ainda não cursei"
+      ]
+    }
   ],
   "objetivas": [
     {
       "id": "O1",
       "titulo": "[O1] Analise  x = 1 + 2 * 3  na ferramenta. Na AST, qual operação fica mais próxima da raiz da expressão do lado direito?",
-      "opcoes": ["A soma (+)", "A multiplicação (*)", "As duas ficam no mesmo nível", "Não sei"],
+      "opcoes": [
+        "A soma (+)",
+        "A multiplicação (*)",
+        "As duas ficam no mesmo nível",
+        "Não sei"
+      ],
       "correta": "A soma (+)"
     }
   ],
   "novidade": [
-    {"id": "N1", "titulo": "[N1] A ligação entre o nó selecionado na árvore, o token destacado na tabela e o trecho destacado no código ajudou você a entender como o código-fonte se transforma na árvore sintática (AST).", "nao_se_aplica": false},
-    {"id": "N2", "titulo": "[N2] Os campos \"esperado\", \"encontrado\" e \"dica\" da mensagem de erro me ajudaram a corrigir o erro sintático.", "nao_se_aplica": false}
+    {
+      "id": "N1",
+      "titulo": "[N1] A ligação entre a árvore, as tabelas e o código (ao clicar em um nó, token ou símbolo, o trecho correspondente é destacado) ajudou você a entender como o código-fonte se transforma na árvore sintática (AST).",
+      "nao_se_aplica": false
+    },
+    {
+      "id": "N2",
+      "titulo": "[N2] As mensagens de erro, que explicam a regra violada e sugerem a correção, ajudaram você a entender e corrigir os erros.",
+      "nao_se_aplica": false
+    }
   ],
   "gerais": [
-    {"id": "G1", "titulo": "[G1] A interface foi fácil de entender e utilizar."},
-    {"id": "G2", "titulo": "[G2] O software contribuiu para minha compreensão sobre análise léxica e sintática."}
+    {
+      "id": "G1",
+      "titulo": "[G1] A interface foi fácil de entender e utilizar."
+    },
+    {
+      "id": "G2",
+      "titulo": "[G2] O software contribuiu para minha compreensão sobre análise léxica, sintática e semântica."
+    }
   ],
   "adjetivo": {
     "id": "ADJ",
     "titulo": "[ADJ] De modo geral, como você classificaria a facilidade de uso desta ferramenta?",
-    "opcoes": ["Pior imaginável", "Horrível", "Ruim", "Razoável", "Boa", "Excelente", "Melhor imaginável"]
+    "opcoes": [
+      "Pior imaginável",
+      "Horrível",
+      "Ruim",
+      "Razoável",
+      "Boa",
+      "Excelente",
+      "Melhor imaginável"
+    ]
   },
   "abertas": [
-    {"id": "A1", "titulo": "[A1] O que foi confuso ou o que você melhoraria? (opcional)"}
+    {
+      "id": "A1",
+      "titulo": "[A1] O que foi confuso ou o que você melhoraria? (opcional)"
+    }
   ]
 }

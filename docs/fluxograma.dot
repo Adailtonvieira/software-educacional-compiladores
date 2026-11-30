@@ -10,15 +10,18 @@ digraph fluxo {
   lex      [label="Análise léxica — scanner (Etapa 3)\nexpressão regular mestre"];
   toks     [label="Tokens + erros léxicos\n(tipo, lexema, linha, coluna)", shape=note];
   dec      [label="Há erros léxicos?\n(decisão de projeto)", shape=diamond, width=3.0, height=1.0, fillcolor="#e3ecfa", color="#0b4fa3"];
-  ret1     [label="Retorno 1: erros léxicos\nparser NÃO é executado\n(sintatica = \"nao_executada\")", fillcolor="#f8d7da", color="#a12a36", width=2.8];
+  ret1     [label="Retorno 1: erros léxicos\nparser e semântica NÃO são executados\n(\"nao_executada\")", fillcolor="#f8d7da", color="#a12a36", width=2.8];
   estr     [label="Tokens estruturais\nNOVA_LINHA / INDENTACAO / DEDENTACAO"];
   sint     [label="Análise sintática — parser (Etapa 4)\ndescendente recursivo, para no 1º erro"];
   dec2     [label="Erro sintático?", shape=diamond, width=2.4, height=0.8, fillcolor="#e3ecfa", color="#0b4fa3"];
-  ret2     [label="Retorno 2: erro sintático\nesperado / encontrado / dica\n(ast = null)", fillcolor="#f8d7da", color="#a12a36", width=2.8];
+  ret2     [label="Retorno 2: erro sintático\nesperado / encontrado / dica\n(ast = null; semântica NÃO executada)", fillcolor="#f8d7da", color="#a12a36", width=2.8];
   ast      [label="AST em JSON\n(tipo, valor, linha, coluna, filhos)", shape=note];
-  sem      [label="Análise semântica\nEtapa 5 — NÃO IMPLEMENTADA", style="rounded,dashed", fillcolor="white", color="#888888", fontcolor="#666666"];
-  tab      [label="Tabela de símbolos e erros semânticos\nEtapa 5 — NÃO IMPLEMENTADA", style="rounded,dashed", fillcolor="white", color="#888888", fontcolor="#666666", shape=note];
-  apres    [label="Apresentação didática na interface\nstatus das etapas · erros separados por tipo\ntabela de tokens · AST hierárquica/gráfica\nvínculo nó ↔ token ↔ posição no código", style="rounded,filled,bold", width=4.2];
+  sem      [label="Análise semântica (Etapa 5)\npercorre a AST: 1) coleta os nomes de cada escopo\n2) verifica leituras, chamadas e tipos na ordem do código"];
+  tab      [label="Tabela de símbolos por escopo\n(nome, categoria, tipo, escopo, linha, coluna, usos)", shape=note];
+  dec3     [label="Erros semânticos?", shape=diamond, width=2.4, height=0.8, fillcolor="#e3ecfa", color="#0b4fa3"];
+  ret3     [label="Retorno 3: erros semânticos\nregra violada · explicação · sugestão\n+ tabela de símbolos parcial", fillcolor="#ede9fe", color="#5b21b6", width=2.8];
+  ok       [label="Retorno 4: sucesso nas três análises\ntokens + AST + tabela de símbolos\n(avisos semânticos, se houver)", fillcolor="#d4edda", color="#2e7d32", width=2.8];
+  apres    [label="Apresentação didática na interface\nstatus das 3 etapas · erros rotulados (léxico/sintático/semântico)\ntabela de tokens · AST hierárquica/gráfica · tabela de símbolos\nvínculo nó ↔ token ↔ símbolo ↔ trecho do código", style="rounded,filled,bold", width=4.6];
 
   inicio -> vfront;
   vfront -> avisoE [label=" inválida"];
@@ -31,23 +34,25 @@ digraph fluxo {
   estr -> sint -> dec2;
   dec2 -> ret2 [label=" sim"];
   dec2 -> ast  [label=" não"];
-  ast -> sem [style=dashed, color="#888888", label=" futuro"];
-  sem -> tab [style=dashed, color="#888888"];
-  tab -> apres [style=dashed, color="#888888"];
-  ast -> apres;
+  ast -> sem -> tab -> dec3;
+  dec3 -> ret3 [label=" sim"];
+  dec3 -> ok   [label=" não"];
+  ret3 -> apres;
+  ok -> apres;
   ret1 -> apres;
   ret2 -> apres;
   avisoE -> apres [style=dotted];
 
   {rank=same; dec; ret1}
   {rank=same; dec2; ret2}
+  {rank=same; dec3; ret3}
   {rank=same; vfront; avisoE}
 
   subgraph cluster_leg {
     label="Legenda"; fontsize=10; color="#bbbbbb"; style="rounded";
     l1 [label="Implementado", fillcolor="#d4edda", color="#2e7d32", width=1.4, fontsize=9];
-    l2 [label="Pendente (Etapa 5)", style="rounded,dashed", fillcolor="white", color="#888888", fontcolor="#666666", width=1.4, fontsize=9];
-    l3 [label="Retorno de erro", fillcolor="#f8d7da", color="#a12a36", width=1.4, fontsize=9];
+    l2 [label="Retorno de erro\nléxico/sintático", fillcolor="#f8d7da", color="#a12a36", width=1.4, fontsize=9];
+    l3 [label="Retorno de erro\nsemântico", fillcolor="#ede9fe", color="#5b21b6", width=1.4, fontsize=9];
     l1 -> l2 -> l3 [style=invis];
   }
 }

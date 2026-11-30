@@ -6,6 +6,54 @@ Comando (com os contêineres rodando):
 docker compose exec -e PYTHONPATH=/app backend pytest tests/ -v
 ```
 
+## Execução de 30/11/2026 — Etapa 5 prática: análise semântica (ambiente de desenvolvimento)
+
+Branch `etapa-5`. O backend Flask e o frontend foram servidos localmente, sem Docker e com o Ollama desligado. Ambiente:
+Python 3.13 com pytest 8 e Playwright com Chromium. O módulo novo também foi compilado e executado com Python 3.11, a
+versão do contêiner.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Scanner (regressão da Etapa 3) | `PYTHONPATH=backend pytest backend/tests/test_scanner.py` | 82 aprovados |
+| Parser (regressão da Etapa 4) | `... backend/tests/test_parser.py` | 59 aprovados |
+| Analisador semântico (novo) | `... backend/tests/test_semantico.py` | 66 aprovados |
+| API da Etapa 4 (regressão) | `... backend/tests/test_api_etapa4.py` | 15 aprovados |
+| API da Etapa 5 (novo) | `... backend/tests/test_api_etapa5.py` | 10 aprovados |
+| Integração com a IA (Ollama simulado) | `... backend/tests/test_ia.py` | 37 aprovados (3 novos) |
+| **Backend completo** | `PYTHONPATH=backend pytest backend/tests` | **269 aprovados, 0 falhas** |
+| Interface (Playwright) | `pytest tests_interface` | **28 aprovados** (11 novos) |
+| Testes funcionais por grupo | `PYTHONPATH=backend python avaliacao/testes_funcionais.py` | **55 de 55** (15 válidos, 4 léxicos, 13 sintáticos, 13 semânticos, 5 de validação, 5 de borda) |
+| Scripts da avaliação (dados sintéticos) | `pytest avaliacao/tests` | 9 aprovados |
+
+**Falhas encontradas e correções:**
+
+1. **Regressão nos nós da AST.** A primeira versão acrescentava o campo `nome_pos` ao nó `Funcao`, e o teste da
+   Etapa 4 `test_todo_no_tem_campos_documentados` falhou. A correção foi **reverter** a mudança na AST: o analisador
+   passou a receber os tokens e a localizar o nome da função pelo identificador logo após o `def`. O teste da Etapa 4
+   não foi alterado.
+2. **Valor de `etapas.semantica`.** `test_campos_novos_ast_e_etapas` (API da Etapa 4) e
+   `test_ct42_parser_nao_executa_com_erro_lexico` (parser) esperavam `"nao_implementada"`. Essa mudança é intencional,
+   porque a etapa agora existe. As expectativas foram atualizadas para `"ok"` e `"nao_executada"`, com comentário no
+   código. Nenhuma outra expectativa das Etapas 3 e 4 mudou.
+3. **Exemplos da interface.** `test_todos_os_exemplos_analisam_sem_quebrar` falhou no grupo novo "Erros semânticos",
+   que não tem erro sintático. O teste passou a verificar também o resultado esperado da semântica em cada grupo.
+4. **Teste de arrasto.** O primeiro teste de arrastar a árvore falhou porque o quadro estava fora da área visível da
+   página. O próprio teste foi corrigido, rolando até o quadro antes de arrastar.
+
+**Verificação dos pedidos de interface:**
+
+- **Tema escuro:** alterna, fica salvo após recarregar e muda o fundo para `rgb(21, 23, 28)`.
+- **Arrastar a árvore:** um arrasto de 80 × 50 px desloca a árvore exatamente 80 × 50 px. O arrasto não seleciona nó,
+  e o clique simples continua selecionando.
+- **Passo a passo:** em 5 cliques seguidos em *Próximo*, a posição de rolagem da página não mudou, e o foco continuou
+  no botão. Antes, o foco ia para o editor e a página subia até o topo.
+
+**Pendente:**
+
+- Repetir no Docker: `docker compose up -d --build` e
+  `docker compose exec -e PYTHONPATH=/app backend pytest tests/ -v` (esperado: 269 aprovados).
+- Validar o fluxo completo em `localhost:8080`, incluindo a tabela de símbolos e os erros semânticos.
+
 ## Execução de 29/11/2026 — Etapa 5 (ambiente de desenvolvimento)
 
 Versão: `main` no commit `5dd4cf4`, mais os scripts de avaliação da branch `etapa-5`. Backend Flask e frontend servidos

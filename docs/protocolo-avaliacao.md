@@ -37,12 +37,14 @@ por estudantes de Computação. O estudo é **descritivo, com um único grupo**,
 |---|---|---|
 | QA1 | O software produz tokens, AST e mensagens de erro corretos para entradas válidas e inválidas? | Testes funcionais (fato) |
 | QA2 | A ligação nó ↔ token ↔ trecho do código ajuda o estudante a relacionar o código com a AST? **(novidade)** | N1 e questão objetiva O1 |
-| QA3 | As mensagens com esperado / encontrado / dica ajudam a corrigir erros sintáticos? **(novidade)** | N2 e tarefa T2 (ficha do observador) |
+| QA3 | As mensagens que explicam a regra violada e sugerem a correção (sintáticas: esperado / encontrado / dica; semânticas: regra, por quê e como corrigir) ajudam a corrigir erros? **(novidade)** | N2 e tarefas T2 e T7 (ficha do observador) |
 | QA4 | A ferramenta é fácil de usar e contribui para a compreensão? | Escala adjetiva (ADJ), G1 e G2 |
 | QA5 | Quais problemas e melhorias os participantes apontam? | Resposta aberta A1 |
 
-**Pergunta explícita sobre a novidade (N1):** "A ligação entre o nó selecionado na árvore, o token destacado na tabela e
-o trecho destacado no código ajudou você a entender como o código-fonte se transforma na árvore sintática (AST)." Escala
+**Pergunta explícita sobre a novidade (N1):** "A ligação entre a árvore, as tabelas e o código (ao clicar em um nó,
+token ou símbolo, o trecho correspondente é destacado) ajudou você a entender como o código-fonte se transforma na
+árvore sintática (AST)." **N2** cobre a outra parte da novidade, reforçada na Etapa 5: "As mensagens de erro, que
+explicam a regra violada e sugerem a correção, ajudaram você a entender e corrigir os erros." Escala
 de 1 a 5. A questão objetiva O1 verifica, sem depender de opinião, se o participante consegue ler a árvore.
 
 ## 3. Formulário: 8 perguntas
@@ -54,10 +56,10 @@ delas há apenas a confirmação de consentimento, que não conta como pergunta.
 |---|---|---|---|---|
 | 1 | P1 | Situação na disciplina de Compiladores | Objetiva (perfil) | Contexto |
 | 2 | O1 | Em `x = 1 + 2 * 3`, qual operação fica mais perto da raiz da AST? | Objetiva, com resposta correta | Fato observado |
-| 3 | N1 | A ligação nó ↔ token ↔ código ajudou a entender como o código vira a AST | Escala 1–5 | Percepção (novidade) |
-| 4 | N2 | Os campos esperado / encontrado / dica ajudaram a corrigir o erro | Escala 1–5 | Percepção (novidade) |
+| 3 | N1 | A ligação árvore ↔ tabelas ↔ código ajudou a entender como o código vira a AST | Escala 1–5 | Percepção (novidade) |
+| 4 | N2 | As mensagens que explicam a regra violada e sugerem a correção ajudaram a entender e corrigir os erros | Escala 1–5 | Percepção (novidade) |
 | 5 | G1 | A interface foi fácil de entender e utilizar | Escala 1–5 | Percepção |
-| 6 | G2 | O software contribuiu para minha compreensão sobre análise léxica e sintática | Escala 1–5 | Percepção |
+| 6 | G2 | O software contribuiu para minha compreensão sobre análise léxica, sintática e semântica | Escala 1–5 | Percepção |
 | 7 | ADJ | Facilidade de uso, de "Pior imaginável" a "Melhor imaginável" | Escala adjetiva de 7 pontos | Percepção |
 | 8 | A1 | O que foi confuso ou o que você melhoraria? | Aberta, opcional | Percepção |
 
@@ -120,6 +122,7 @@ delas há apenas a confirmação de consentimento, que não conta como pergunta.
 | T4 | Explicar pela AST por que `1 + 2 * 3` resulta em 7. | *Responding* | QA2 |
 | T5 | Distinguir um erro léxico de um sintático. | *Responding* | QA3 |
 | T6 | Repetir T1 usando apenas o teclado. | *Viewing* (acessibilidade) | QA4 |
+| T7 | Corrigir um erro semântico usando a explicação da regra e a tabela de símbolos. | *Changing* | QA3 |
 
 ## 8. Análise
 
@@ -181,7 +184,9 @@ respostas de forma independente, e as divergências são discutidas.
 5. **T4:** digite `x = 1 + 2 * 3`, analise e veja, pela árvore, por que o resultado é 7.
 6. **T5:** analise `x = 3 $ 2` e depois `if x > 1` (sem os dois-pontos). Qual é léxico e qual é sintático?
 7. **T6:** repita a T1 sem usar o mouse (Tab, Enter, Ctrl+Enter; Esc e depois Tab para sair do editor).
-8. Abra o formulário e responda às 8 perguntas, com a ferramenta ainda aberta.
+8. **T7:** escolha o exemplo "Local usada antes da atribuição" (grupo Erros semânticos), leia a explicação e a tabela
+   de símbolos e corrija o código até a análise semântica passar.
+9. Abra o formulário e responda às 8 perguntas, com a ferramenta ainda aberta.
 
 ## Anexo B — Ficha do observador (sessões presenciais)
 
@@ -193,6 +198,7 @@ respostas de forma independente, e as divergências são discutidas.
 | | T4 | | | | |
 | | T5 | | | | |
 | | T6 | | | | |
+| | T7 | | | | |
 
 Use como código apenas a ordem da sessão (O01, O02...). A ficha **não é ligada** às respostas do formulário, para
 preservar o anonimato: os dados de observação são resumidos à parte (taxa de conclusão e tempo por tarefa). Não anote
@@ -225,4 +231,5 @@ nomes.
 | Data | Alteração | Justificativa |
 |---|---|---|
 | 29/11/2026 | Versão inicial (Etapa 5) | — |
+| 30/11/2026 | N1, N2 e G2 passam a cobrir a análise semântica; nova tarefa T7 (erro semântico) | Etapa 5 prática: a novidade foi estendida à semântica (antes do início da coleta) |
 | 29/11/2026 | Formulário reduzido a 8 perguntas; SUS completo substituído pela escala adjetiva; tarefas saem do formulário e ficam só no roteiro e na ficha do observador | Pedido do autor para reduzir o tempo de resposta (antes do início da coleta) |
